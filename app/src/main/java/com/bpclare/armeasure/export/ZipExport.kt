@@ -45,7 +45,7 @@ object ZipExport {
         for (m in item.live) {
             rows += listOf(
                 cell(m.name),
-                if (m.kind == Kind.LINE) "line" else if (m.closed) "loop" else "trace",
+                if (m.scanId != null) (if (m.kind == Kind.PATH) "surface" else "line on scan") else if (m.kind == Kind.LINE) "line" else if (m.closed) "loop" else "trace",
                 num(m.meters, M_TO_IN, 2),
                 num(m.meters, 100.0, 1),
                 num(m.arMeters, M_TO_IN, 2),
@@ -65,7 +65,9 @@ object ZipExport {
         for (m in item.live) {
             val v = m.meters?.let { fmtBoth(it, unit) } ?: "not measured"
             val how = buildList {
-                if (m.kind == Kind.PATH) add("traced, ${m.points.size} points" + (if (m.closed) ", closed loop" else "") + (if (m.smooth && m.smoothable) ", smoothed" else ""))
+                val scan = m.scanId?.let { id -> item.scans.find { it.id == id } }
+                if (scan != null) add("on the scan ${scan.name}, " + if (m.kind == Kind.PATH) "along the surface" else "straight")
+                else if (m.kind == Kind.PATH) add("traced, ${m.points.size} points" + (if (m.closed) ", closed loop" else "") + (if (m.smooth && m.smoothable) ", smoothed" else ""))
                 if (m.tapeMeters != null) add("tape")
             }
             appendLine("${m.name}: $v${if (how.isEmpty()) "" else " (${how.joinToString(", ")})"}")
@@ -84,6 +86,20 @@ object ZipExport {
             text("summary.txt", summary(item, unit))
             text("measurements.csv", csv(item))
             text("item.json", ItemJson.toJson(item.copy(measurements = item.live, deletedPhotos = emptyList())).toString(2))
+            // Each scan as GLB (as saved) and OBJ (made from it).
+            item.liveScans.forEachIndexed { i, scan ->
+                val glb = File(dir, scan.file)
+                if (!glb.isFile) return@forEachIndexed
+                val base = "$base/scans/${i + 1}-${safe(scan.name)}"
+                z.putNextEntry(ZipEntry("$base.glb"))
+                glb.inputStream().use { it.copyTo(z) }
+                z.closeEntry()
+                val mesh = runCatching { glb.inputStream().buffered().use { com.bpclare.armeasure.scan.MeshFiles.readGlb(it) } }.getOrNull() ?: return@forEachIndexed
+                z.putNextEntry(ZipEntry("$base.obj"))
+                com.bpclare.armeasure.scan.MeshFiles.writeObj(mesh, z, scan.name)
+                z.flush()
+                z.closeEntry()
+            }
             for ((file, name) in photoNames(item)) {
                 val f = File(dir, file)
                 if (!f.isFile) continue

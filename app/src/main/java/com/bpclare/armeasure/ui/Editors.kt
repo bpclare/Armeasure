@@ -162,7 +162,10 @@ fun MeasurementScreen(env: Env, itemId: String, mid: String) {
     EditorScaffold(
         m.name, onBack = done, action = "Save", onAction = done,
         menu = listOf(
-            MenuEntry("Retake in AR") {
+            if (m.scanId != null) MenuEntry("Open the scan") {
+                save()
+                env.nav.push("scan:$itemId:${m.scanId}")
+            } else MenuEntry("Retake in AR") {
                 save()
                 env.nav.back()
                 ctx.startActivity(MeasureActivity.intent(ctx, itemId, m.name, m.kind, replaceId = mid))
@@ -180,7 +183,8 @@ fun MeasurementScreen(env: Env, itemId: String, mid: String) {
         if (shown != null) {
             val how = listOf(
                 fmtLength(shown, other),
-                if (m.kind == Kind.PATH) (if (m.closed) "closed loop, ${m.points.size} points" else "traced, ${m.points.size} points") else "straight line",
+                if (m.scanId != null) (if (m.kind == Kind.PATH) "along the surface of the scan" else "straight, on the scan")
+                else if (m.kind == Kind.PATH) (if (m.closed) "closed loop, ${m.points.size} points" else "traced, ${m.points.size} points") else "straight line",
                 if (fromTape) "from the tape" else if (smooth && m.smoothable) "smoothed, read in AR" else "read in AR",
             ).joinToString(" · ")
             Readout(shown, unit, how)

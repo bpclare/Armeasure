@@ -69,6 +69,20 @@ class ExportAndUpdateTest {
         )
     }
 
+    @Test fun scansGoInTheZipAsGlbAndObj() {
+        val dir = tmp.newFolder("scan")
+        val mesh = com.bpclare.armeasure.scan.Mesh(floatArrayOf(0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f), ByteArray(9) { 0x40 }, intArrayOf(0, 1, 2))
+        dir.resolve("s-a.glb").outputStream().use { com.bpclare.armeasure.scan.MeshFiles.writeGlb(mesh, it) }
+        val withScan = item.copy(scans = listOf(com.bpclare.armeasure.data.Scan("a", "Seat back", "s-a.glb", 3, 1, 5)))
+        val out = ByteArrayOutputStream()
+        ZipExport.write(withScan, dir, out)
+        val names = mutableListOf<String>()
+        ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { z -> while (true) names += (z.nextEntry ?: break).name }
+        val base = ZipExport.baseName(withScan)
+        assertTrue(names.toString(), names.contains("$base/scans/1-Seat_back.glb"))
+        assertTrue(names.toString(), names.contains("$base/scans/1-Seat_back.obj"))
+    }
+
     @Test fun latestReleaseFromGithub() {
         val json = """{"tag_name":"v14","name":"Build 14","body":"Trace mode",
             "assets":[{"name":"notes.txt","browser_download_url":"https://x/notes.txt"},

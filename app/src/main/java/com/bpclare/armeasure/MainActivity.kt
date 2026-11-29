@@ -42,6 +42,7 @@ import com.bpclare.armeasure.ui.NewItemScreen
 import com.bpclare.armeasure.ui.PhotoScreen
 import com.bpclare.armeasure.ui.Prefs
 import com.bpclare.armeasure.ui.RenameScreen
+import com.bpclare.armeasure.ui.ScanScreen
 import com.bpclare.armeasure.ui.SettingsScreen
 import com.bpclare.armeasure.ui.StepScreen
 import com.bpclare.armeasure.ui.TrashScreen
@@ -70,7 +71,7 @@ class MainActivity : ComponentActivity() {
 }
 
 /** Moving between screens. Routes: home, item:<id>, new, rename:<id>, m:<item>:<measurement>, photo:<item>:<file>,
- *  settings, checklist:<id>, step:<checklist>:<index>, trash, help. */
+ *  settings, checklist:<id>, step:<checklist>:<index>, scan:<item>:<scan>, trash, help. */
 class Nav(val push: (String) -> Unit, val back: () -> Unit, val replace: (String) -> Unit)
 
 /** What every screen needs. */
@@ -145,6 +146,7 @@ fun App(store: Store, checklists: ChecklistStore, updates: UpdateModel, resumed:
             "settings" -> SettingsScreen(env)
             "checklist" -> ChecklistScreen(env, parts[1])
             "step" -> StepScreen(env, parts[1], parts[2].toIntOrNull() ?: 0)
+            "scan" -> ScanScreen(env, parts[1], parts[2])
             "trash" -> TrashScreen(env)
             "help" -> HelpScreen(env)
             else -> HomeScreen(env)

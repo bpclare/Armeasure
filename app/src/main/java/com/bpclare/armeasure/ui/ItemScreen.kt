@@ -70,6 +70,13 @@ fun ItemScreen(env: Env, id: String) {
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun measure(name: String?, kind: Kind?) = ctx.startActivity(MeasureActivity.intent(ctx, id, name, kind))
+
+    // A finished scan opens straight away (Bryan, Nov 29 mockups: Finish scan builds the model).
+    val scanLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val scanId = r.data?.getStringExtra(com.bpclare.armeasure.scan.ScanActivity.RESULT_SCAN)
+        env.changed()
+        if (r.resultCode == android.app.Activity.RESULT_OK && scanId != null) env.nav.push("scan:$id:$scanId")
+    }
     fun toast(s: String) = Toast.makeText(ctx, s, Toast.LENGTH_LONG).show()
 
     val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
@@ -126,14 +133,37 @@ fun ItemScreen(env: Env, id: String) {
         },
         bottomBar = {
             BottomBar {
-                SecondButton("Photo", Modifier.weight(1f)) { takePhoto() }
-                if (next != null) MainButton("Measure next", Modifier.weight(1.5f), sub = next.name) { measure(next.name, next.kind) }
-                else MainButton("Measure", Modifier.weight(1.5f)) { measure(null, null) }
+                SecondButton("Photo", Modifier.weight(0.8f)) { takePhoto() }
+                SecondButton("Scan", Modifier.weight(0.8f)) { scanLauncher.launch(com.bpclare.armeasure.scan.ScanActivity.intent(ctx, id)) }
+                if (next != null) MainButton("Measure next", Modifier.weight(1.6f), sub = next.name) { measure(next.name, next.kind) }
+                else MainButton("Measure", Modifier.weight(1.6f)) { measure(null, null) }
             }
         },
     ) { pad ->
         Centered {
             LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (item.liveScans.isNotEmpty()) {
+                    item { SectionLabel("Scans") }
+                    item {
+                        val fmt = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)
+                        ListCard(rows = item.liveScans.map<com.bpclare.armeasure.data.Scan, @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit> { sc ->
+                            {
+                                ListRow({ env.nav.push("scan:$id:${sc.id}") }) {
+                                    androidx.compose.foundation.layout.Box(
+                                        Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(l.muted),
+                                        contentAlignment = Alignment.Center,
+                                    ) { Text("3D", color = l.paper, fontWeight = FontWeight.Bold) }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(sc.name, fontWeight = FontWeight.Medium, fontSize = 16.sp)
+                                        val n = item.live.count { it.scanId == sc.id }
+                                        Text("${fmt.format(java.util.Date(sc.createdAt))} · " + if (n == 0) "none measured yet" else "$n measured on it", color = l.muted, fontSize = 14.sp)
+                                    }
+                                    Text("›", color = l.muted, fontSize = 26.sp)
+                                }
+                            }
+                        })
+                    }
+                }
                 if (checklist != null && checklist.steps.isNotEmpty()) {
                     val done = checklist.steps.count { Checklists.measured(item, it) != null }
                     item {
@@ -185,11 +215,17 @@ fun ItemScreen(env: Env, id: String) {
                         placeholder = { Text("Material, color, stitching, anything for the maker") },
                     )
                 }
-                if (item.deletedMeasurements.isNotEmpty() || item.deletedPhotos.isNotEmpty()) {
+                if (item.deletedMeasurements.isNotEmpty() || item.deletedPhotos.isNotEmpty() || item.deletedScans.isNotEmpty()) {
                     item { SectionLabel("Deleted (can be restored)") }
                     items(item.deletedMeasurements, key = { "del:" + it.id }) { m ->
                         DeletedRow("${m.name}: ${m.meters?.let { fmtLength(it, env.unit) } ?: "not measured"}") {
                             store.update(id) { it.copy(measurements = it.measurements.map { x -> if (x.id == m.id) x.copy(deletedAt = null) else x }) }
+                            env.changed()
+                        }
+                    }
+                    items(item.deletedScans, key = { "dels:" + it.id }) { sc ->
+                        DeletedRow("Scan: ${sc.name}") {
+                            store.update(id) { it.copy(scans = it.scans.map { x -> if (x.id == sc.id) x.copy(deletedAt = null) else x }) }
                             env.changed()
                         }
                     }
@@ -218,7 +254,9 @@ private fun DeletedRow(label: String, photo: File? = null, onRestore: () -> Unit
 }
 
 /** What a measurement is, in a few words: "Line · photo", "Trace · closed loop". */
-private fun kindWords(kind: Kind, m: Measurement?) = buildList {
+private fun kindWords(kind: Kind, m: Measurement?) = if (m?.scanId != null) {
+    "On the scan · " + if (m.kind == Kind.PATH) "along the surface" else "straight"
+} else buildList {
     add(if (kind == Kind.PATH) "Trace" else "Line")
     if (m?.closed == true) add("closed loop")
     if (m?.photo != null) add("photo")
