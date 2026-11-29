@@ -16,6 +16,9 @@ import com.bpclare.armeasure.geo.project
 import com.bpclare.armeasure.geo.Pt
 import com.bpclare.armeasure.geo.nearStart
 import com.bpclare.armeasure.geo.traceLength
+import com.bpclare.armeasure.geo.smoothLength
+import com.bpclare.armeasure.geo.evenOut
+import com.bpclare.armeasure.geo.smoothCurve
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
@@ -119,5 +122,42 @@ class GeometryTest {
         assertFalse(nearStart(pts.take(2), pts[0], center, center, 56f))
         // No aim and no dot on screen.
         assertFalse(nearStart(pts, null, null, center, 56f))
+    }
+
+    // Bryan, Nov 29: "Can we offer to smooth a curve also?" Smoothing rounds the corners and evens out shaky points.
+    private fun circle(n: Int, r: Double) = List(n) { k -> val a = 2 * Math.PI * k / n; V3(r * Math.cos(a), r * Math.sin(a), -1.0) }
+
+    @Test fun aSmoothLoopFollowsTheCurveBetterThanStraightPieces() {
+        val r = inch(10.0)
+        val pts = circle(8, r)
+        val truth = 2 * Math.PI * r
+        val straight = traceLength(pts, closed = true)
+        val smooth = smoothLength(pts, closed = true)
+        // Eight straight pieces read 2.5% short of the real circle; the smooth curve lands within 1%.
+        assertTrue("straight ${straight / truth}", straight / truth < 0.98)
+        assertEquals(1.0, smooth / truth, 0.01)
+    }
+
+    @Test fun aSmoothOpenCurveKeepsItsEndsAndRoundsTheMiddle() {
+        val r = inch(10.0)
+        val half = List(7) { k -> val a = Math.PI * k / 6; V3(r * Math.cos(a), r * Math.sin(a), -1.0) }
+        val curve = smoothCurve(half, closed = false)
+        assertEquals(0.0, distance(curve.first(), half.first()), 1e-9)
+        assertEquals(0.0, distance(curve.last(), half.last()), 1e-9)
+        assertEquals(1.0, smoothLength(half, closed = false) / (Math.PI * r), 0.01)
+        assertTrue(traceLength(half, closed = false) < smoothLength(half, closed = false))
+    }
+
+    @Test fun shakyPointsAreEvenedOut() {
+        // A straight 20 in run tapped every 2 in, each tap a quarter inch off the line, alternating sides.
+        val shaky = List(11) { k -> V3(inch(2.0 * k), if (k == 0 || k == 10) 0.0 else inch(if (k % 2 == 0) 0.25 else -0.25), 0.0) }
+        val raw = traceLength(shaky, closed = false) * M_TO_IN
+        val smooth = smoothLength(shaky, closed = false) * M_TO_IN
+        assertTrue("raw $raw", raw > 20.2)
+        assertEquals(20.0, smooth, 0.1)
+        // A straight line stays straight, and fewer than 3 points are left alone.
+        val line = List(5) { k -> V3(inch(5.0 * k), 0.0, 0.0) }
+        assertEquals(20.0, smoothLength(line, closed = false) * M_TO_IN, 1e-6)
+        assertEquals(line.take(2), evenOut(line.take(2), closed = false))
     }
 }

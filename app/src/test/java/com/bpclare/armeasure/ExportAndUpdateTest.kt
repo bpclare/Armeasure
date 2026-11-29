@@ -41,6 +41,9 @@ class ExportAndUpdateTest {
         val loop = item.copy(measurements = listOf(Measurement("c", "Door outline", Kind.PATH, 61.25 / M_TO_IN, null, emptyList(), closed = true, photo = null, createdAt = 3)))
         assertTrue(ZipExport.csv(loop).lines()[1].startsWith("Door outline,loop,61.25,"))
         assertTrue(ZipExport.summary(loop, LengthUnit.IN).contains("Door outline: 61¼ in (155.6 cm) (traced, 0 points, closed loop)"))
+        val pts = List(8) { k -> val t = 2 * Math.PI * k / 8; com.bpclare.armeasure.geo.V3(Math.cos(t), Math.sin(t), 0.0) }
+        val smoothLoop = loop.copy(measurements = listOf(loop.measurements[0].copy(points = pts, smooth = true)))
+        assertTrue(ZipExport.summary(smoothLoop, LengthUnit.IN).contains("(traced, 8 points, closed loop, smoothed)"))
     }
 
     @Test fun summaryReads() {

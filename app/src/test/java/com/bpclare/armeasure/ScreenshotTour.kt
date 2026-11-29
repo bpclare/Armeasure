@@ -89,7 +89,7 @@ class ScreenshotTour {
                     Measurement("a", "Back height", Kind.LINE, inches(24.25), createdAt = 1, photo = "m-demo.jpg"),
                     Measurement("b", "Back width, top", Kind.LINE, inches(19.5), inches(19.75), createdAt = 2),
                     Measurement("c", "Back width, bottom", Kind.LINE, inches(21.0), createdAt = 3),
-                    Measurement("d", "Door outline", Kind.PATH, inches(61.25), points = List(25) { V3(0.0, 0.0, 0.0) }, closed = true, photo = "m-demo.jpg", createdAt = 4),
+                    Measurement("d", "Door outline", Kind.PATH, 0.0, points = List(10) { k -> val t = 2 * Math.PI * k / 10; V3(inches(9.0) * Math.cos(t), inches(20.0) * Math.sin(t), -1.0) }, closed = true, smooth = true, photo = "m-demo.jpg", createdAt = 4).let { it.copy(arMeters = it.straightMeters) },
                 ),
             )
         }
@@ -122,6 +122,12 @@ class ScreenshotTour {
         compose.onAllNodesWithText("Back height").onFirst().performClick()
         shot("$tag-04-measurement")
         back()
+        if (full) {
+            compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Door outline"))
+            compose.onNodeWithText("Door outline").performClick()
+            shot("$tag-10-trace-smoothed")
+            back()
+        }
         back()
         compose.onNodeWithText("New item").performClick()
         shot("$tag-05-new-item")

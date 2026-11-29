@@ -133,3 +133,75 @@ fun nearStart(points: List<V3>, aim: V3?, first: Pt?, center: Pt, reachPx: Float
     val dy = first.y - center.y
     return dx * dx + dy * dy <= reachPx * reachPx
 }
+
+// SMOOTHING A TRACE (Bryan, Nov 29: "Can we offer to smooth a curve also?"; answered "Both", on by default). Two
+// steps. 1) Even out shaky points: one Taubin pass (a step toward the neighbors' middle, then a slightly bigger step
+// back, sized so a shape's size is kept: 8 taps round a circle read within 1%, where straight pieces read 2.5% short),
+// which removes zigzags without shrinking the shape the way plain averaging does. 2) Round off the corners: a
+// centripetal Catmull-Rom curve through the evened-out points, measured along many short pieces. An open trace keeps
+// its two ends where they were tapped; a closed loop wraps round. Fewer than 3 points: nothing to smooth.
+
+private const val TAUBIN_IN = 0.5
+private const val TAUBIN_OUT = -0.6
+private const val PIECES = 12
+
+private fun relax(points: List<V3>, closed: Boolean, k: Double): List<V3> {
+    val n = points.size
+    return List(n) { i ->
+        if (!closed && (i == 0 || i == n - 1)) points[i]
+        else {
+            val a = points[(i - 1 + n) % n]
+            val b = points[(i + 1) % n]
+            points[i] + (midpoint(a, b) - points[i]) * k
+        }
+    }
+}
+
+/** Shaky points evened out (step 1). */
+fun evenOut(points: List<V3>, closed: Boolean): List<V3> =
+    if (points.size < 3) points else relax(relax(points, closed, TAUBIN_IN), closed, TAUBIN_OUT)
+
+/** The point at t (0..1) between p1 and p2 on a centripetal Catmull-Rom curve with neighbors p0 and p3. */
+private fun catmullRom(p0: V3, p1: V3, p2: V3, p3: V3, t: Double): V3 {
+    fun knot(a: V3, b: V3) = sqrt(distance(a, b)).coerceAtLeast(1e-6)
+    val t0 = 0.0
+    val t1 = t0 + knot(p0, p1)
+    val t2 = t1 + knot(p1, p2)
+    val t3 = t2 + knot(p2, p3)
+    val u = t1 + (t2 - t1) * t
+    fun lerp(a: V3, b: V3, ta: Double, tb: Double) = a * ((tb - u) / (tb - ta)) + b * ((u - ta) / (tb - ta))
+    val a1 = lerp(p0, p1, t0, t1)
+    val a2 = lerp(p1, p2, t1, t2)
+    val a3 = lerp(p2, p3, t2, t3)
+    val b1 = lerp(a1, a2, t0, t2)
+    val b2 = lerp(a2, a3, t1, t3)
+    return lerp(b1, b2, t1, t2)
+}
+
+/** The smooth curve through the trace, as many short pieces (both steps). Fewer than 3 points come back as they are. */
+fun smoothCurve(points: List<V3>, closed: Boolean): List<V3> {
+    if (points.size < 3) return points
+    val p = evenOut(points, closed)
+    val n = p.size
+    fun at(i: Int): V3 = when {
+        closed -> p[(i + n) % n]
+        i < 0 -> p[0] * 2.0 - p[1] // a mirror point before the first, so the curve starts at the first tap
+        i >= n -> p[n - 1] * 2.0 - p[n - 2]
+        else -> p[i]
+    }
+    val out = mutableListOf<V3>()
+    val spans = if (closed) n else n - 1
+    for (i in 0 until spans) {
+        for (k in 0 until PIECES) out += catmullRom(at(i - 1), at(i), at(i + 1), at(i + 2), k.toDouble() / PIECES)
+    }
+    out += if (closed) p[0] else p[n - 1]
+    return out
+}
+
+/** A trace's length along its smooth curve (a closed loop all the way round). */
+fun smoothLength(points: List<V3>, closed: Boolean): Double =
+    if (points.size < 3) traceLength(points, closed) else pathLength(smoothCurve(points, closed))
+
+/** The same smoothing for drawing on a screen or a photo: the curve through 2D points. */
+fun smoothScreen(points: List<Pt>, closed: Boolean): List<Pt> =
+    smoothCurve(points.map { V3(it.x.toDouble(), it.y.toDouble(), 0.0) }, closed).map { Pt(it.x.toFloat(), it.y.toFloat()) }

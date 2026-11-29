@@ -13,6 +13,7 @@ import com.bpclare.armeasure.geo.Pt
 import com.bpclare.armeasure.geo.V3
 import com.bpclare.armeasure.geo.distance
 import com.bpclare.armeasure.geo.fmtLength
+import com.bpclare.armeasure.geo.smoothScreen
 
 /** One frame's view of the measuring, made on the GL thread and drawn on the UI's. */
 data class Snap(
@@ -55,8 +56,14 @@ object Overlay {
         val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = GREEN; style = Paint.Style.FILL }
         val dotRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); style = Paint.Style.STROKE; strokeWidth = 2 * d }
 
-        // The lines between the points (skipping any behind the camera).
-        for (i in 0 until s.screen.size - 1) {
+        // The lines between the points (skipping any behind the camera); a trace of 3 or more as its smooth curve.
+        val shown = s.screen.filterNotNull()
+        val path = if (s.kind == Kind.PATH && shown.size == s.screen.size && shown.size >= 3) smoothScreen(shown, s.closed) else null
+        if (path != null) {
+            val p = android.graphics.Path().apply { path.forEachIndexed { i, q -> if (i == 0) moveTo(q.x, q.y) else lineTo(q.x, q.y) } }
+            c.drawPath(p, outline)
+            c.drawPath(p, line)
+        } else for (i in 0 until s.screen.size - 1) {
             val a = s.screen[i] ?: continue
             val b = s.screen[i + 1] ?: continue
             c.drawLine(a.x, a.y, b.x, b.y, outline)
@@ -65,7 +72,7 @@ object Overlay {
         // A closed loop: the last point joined back to the first.
         val first = s.screen.firstOrNull()
         val last = s.screen.lastOrNull()
-        if (s.closed && first != null && last != null) {
+        if (s.closed && path == null && first != null && last != null) {
             c.drawLine(last.x, last.y, first.x, first.y, outline)
             c.drawLine(last.x, last.y, first.x, first.y, line)
         }

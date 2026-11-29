@@ -65,7 +65,7 @@ object ZipExport {
         for (m in item.live) {
             val v = m.meters?.let { fmtBoth(it, unit) } ?: "not measured"
             val how = buildList {
-                if (m.kind == Kind.PATH) add("traced, ${m.points.size} points" + if (m.closed) ", closed loop" else "")
+                if (m.kind == Kind.PATH) add("traced, ${m.points.size} points" + (if (m.closed) ", closed loop" else "") + (if (m.smooth && m.smoothable) ", smoothed" else ""))
                 if (m.tapeMeters != null) add("tape")
             }
             appendLine("${m.name}: $v${if (how.isEmpty()) "" else " (${how.joinToString(", ")})"}")

@@ -40,6 +40,21 @@ class DataTest {
         assertEquals(0.9, back.measurements[1].meters!!, 0.0)
     }
 
+    // Bryan, Nov 29: smoothing on for new traces; traces saved before keep their straight number.
+    @Test fun aSmoothedTraceCountsItsSmoothLength() {
+        val ring = List(8) { k -> val t = 2 * Math.PI * k / 8; V3(0.254 * Math.cos(t), 0.254 * Math.sin(t), -1.0) }
+        val raw = com.bpclare.armeasure.geo.traceLength(ring, true)
+        val old = Measurement("o", "Cushion edge", Kind.PATH, raw, points = ring, closed = true, createdAt = 1)
+        assertEquals(raw, old.meters!!, 1e-12) // saved before smoothing: unchanged
+        val smoothed = old.copy(smooth = true)
+        assertEquals(2 * Math.PI * 0.254, smoothed.meters!!, 0.01 * 2 * Math.PI * 0.254)
+        assertTrue(smoothed.meters!! > raw)
+        assertEquals(0.5, smoothed.copy(tapeMeters = 0.5).meters!!, 0.0) // the tape still wins
+        assertEquals(smoothed, ItemJson.measurement(JSONObject(ItemJson.toJson(smoothed).toString())))
+        val line = Measurement("l", "Width", Kind.LINE, 0.4, smooth = true, createdAt = 1)
+        assertEquals(0.4, line.meters!!, 0.0) // a line is never smoothed
+    }
+
     @Test fun oldOrPartialJsonStillReads() {
         val back = ItemJson.item(JSONObject("""{"id":"x","measurements":[{"id":"m","kind":"WEIRD","arMeters":null}]}"""))
         assertEquals("Item", back.name)

@@ -18,6 +18,7 @@ import com.bpclare.armeasure.geo.CLOSE_REACH_DP
 import com.bpclare.armeasure.geo.Pt
 import com.bpclare.armeasure.geo.distance
 import com.bpclare.armeasure.geo.nearStart
+import com.bpclare.armeasure.geo.smoothLength
 import com.bpclare.armeasure.geo.traceLength
 import com.bpclare.armeasure.geo.fmtLength
 import com.bpclare.armeasure.geo.project
@@ -46,7 +47,8 @@ sealed interface Cmd {
     data class Capture(val photo: Boolean, val name: String, val unit: LengthUnit) : Cmd
 }
 
-class Captured(val kind: Kind, val meters: Double, val points: List<V3>, val photo: Bitmap?, val closed: Boolean = false)
+/** meters: straight pieces (as AR read them); shown: what the screen showed (smoothed for a trace). */
+class Captured(val kind: Kind, val meters: Double, val points: List<V3>, val photo: Bitmap?, val closed: Boolean = false, val shown: Double = meters)
 
 class MeasureRenderer(
     private val density: Float,
@@ -124,7 +126,9 @@ class MeasureRenderer(
         }
 
         val pts = anchors.map { v3(it.pose) }
-        val total = traceLength(pts, closed)
+        val straight = traceLength(pts, closed)
+        // A trace shows its smoothed length (Bryan, Nov 29: smoothing on for every new trace).
+        val total = if (kind == Kind.PATH) smoothLength(pts, closed) else straight
         val snap = Snap(
             tracking = tracking,
             status = if (tracking) null else statusOf(camera.trackingFailureReason),
@@ -146,7 +150,7 @@ class MeasureRenderer(
         for (c in caps) {
             if (!snap.complete) continue
             val photo = if (c.photo) grab(snap, "${c.name}: ${fmtLength(total, c.unit)}", c.unit) else null
-            val out = Captured(kind, total, pts, photo, closed)
+            val out = Captured(kind, straight, pts, photo, closed, shown = total)
             clear()
             main.post { onCaptured(out) }
         }

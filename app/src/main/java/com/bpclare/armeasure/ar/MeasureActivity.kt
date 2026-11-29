@@ -286,6 +286,7 @@ class MeasureActivity : ComponentActivity() {
                     tapeMeters = replace?.tapeMeters,
                     points = c.points,
                     closed = c.closed,
+                    smooth = c.kind == Kind.PATH,
                     photo = photoName,
                     createdAt = now,
                 )
@@ -294,7 +295,7 @@ class MeasureActivity : ComponentActivity() {
                 item.copy(measurements = kept + m)
             }
             runOnUiThread {
-                val said = "${state.name} saved: ${fmtLength(c.meters, unit)}"
+                val said = "${state.name} saved: ${fmtLength(c.shown, unit)}"
                 if (replaceId != null || item == null) {
                     finish()
                     return@runOnUiThread

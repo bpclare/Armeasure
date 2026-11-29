@@ -22,6 +22,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -148,7 +154,10 @@ fun MeasurementScreen(env: Env, itemId: String, mid: String) {
     val done = { save(); env.nav.back() }
     val other = if (unit == LengthUnit.IN) LengthUnit.CM else LengthUnit.IN
     val fromTape = tape.isNotBlank() && tapeM != null
-    val shown = (if (fromTape) tapeM else null) ?: m.arMeters
+    // Smoothing (Bryan, Nov 29): a switch on a trace, both numbers shown; it saves as it is switched.
+    var smooth by remember(mid, env.version) { mutableStateOf(m.smooth) }
+    val ar = if (smooth && m.smoothable) m.smoothMeters else m.straightMeters
+    val shown = (if (fromTape) tapeM else null) ?: ar
 
     EditorScaffold(
         m.name, onBack = done, action = "Save", onAction = done,
@@ -172,9 +181,31 @@ fun MeasurementScreen(env: Env, itemId: String, mid: String) {
             val how = listOf(
                 fmtLength(shown, other),
                 if (m.kind == Kind.PATH) (if (m.closed) "closed loop, ${m.points.size} points" else "traced, ${m.points.size} points") else "straight line",
-                if (fromTape) "from the tape" else "read in AR",
+                if (fromTape) "from the tape" else if (smooth && m.smoothable) "smoothed, read in AR" else "read in AR",
             ).joinToString(" · ")
             Readout(shown, unit, how)
+        }
+        if (m.smoothable) {
+            val l = looks()
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(l.surface)
+                    .toggleable(value = smooth, role = Role.Switch) { on ->
+                        smooth = on
+                        env.store.update(itemId) { it.copy(measurements = it.measurements.map { x -> if (x.id == mid) x.copy(smooth = on) else x }) }
+                        env.changed()
+                    }
+                    .heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Smooth the curve", fontWeight = FontWeight.Medium, fontSize = 16.sp)
+                    Text(
+                        "Smoothed ${fmtLength(m.smoothMeters!!, unit)} · straight pieces ${fmtLength(m.straightMeters!!, unit)}",
+                        color = l.muted, fontSize = 14.sp,
+                    )
+                }
+                Switch(checked = smooth, onCheckedChange = null)
+            }
         }
         if (m.photo != null) {
             Thumb(env.store.file(itemId, m.photo), Modifier.fillMaxWidth().aspectRatio(4f / 3f), maxPx = 1200, description = "Photo of ${m.name}, tap to see it full size") {
@@ -192,7 +223,7 @@ fun MeasurementScreen(env: Env, itemId: String, mid: String) {
                 Text(
                     when {
                         tape.isNotBlank() && tapeM == null -> if (unit == LengthUnit.IN) "Type it like 24, 24.25 or 24 1/4." else "Type it like 61 or 61.5."
-                        tapeM != null && m.arMeters != null -> "AR read ${fmtLength(m.arMeters, unit)}, ${fmtDiff(m.arMeters - tapeM, unit)} from the tape. The tape's number is used."
+                        tapeM != null && ar != null -> "AR read ${fmtLength(ar, unit)}, ${fmtDiff(ar - tapeM, unit)} from the tape. The tape's number is used."
                         else -> "Type a tape reading and it replaces the AR number."
                     },
                     fontSize = 14.sp,

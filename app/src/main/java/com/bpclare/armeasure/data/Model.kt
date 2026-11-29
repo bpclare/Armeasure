@@ -3,6 +3,8 @@
 package com.bpclare.armeasure.data
 
 import com.bpclare.armeasure.geo.V3
+import com.bpclare.armeasure.geo.smoothLength
+import com.bpclare.armeasure.geo.traceLength
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -26,8 +28,17 @@ data class Measurement(
     val deletedAt: Long? = null,
     /** A trace closed back on its first point (a loop round a shape); its length includes the piece back to the start. */
     val closed: Boolean = false,
+    /** A trace measured along its smoothed curve (Bryan, Nov 29: on for new traces; switched on the measurement). */
+    val smooth: Boolean = false,
 ) {
-    val meters: Double? get() = tapeMeters ?: arMeters
+    /** Can be smoothed: a trace of 3 points or more. */
+    val smoothable: Boolean get() = kind == Kind.PATH && points.size >= 3
+    /** AR's reading along the smoothed curve, or null when it can't be smoothed. */
+    val smoothMeters: Double? get() = if (smoothable) smoothLength(points, closed) else null
+    /** AR's reading as straight pieces between the taps (as saved). */
+    val straightMeters: Double? get() = if (smoothable) traceLength(points, closed) else arMeters
+    /** The number that counts: the tape's, else AR's (smoothed when switched on). */
+    val meters: Double? get() = tapeMeters ?: if (smooth && smoothable) smoothMeters else arMeters
 }
 
 data class Item(
@@ -74,6 +85,7 @@ object ItemJson {
         put("tapeMeters", m.tapeMeters ?: JSONObject.NULL)
         put("points", JSONArray().apply { m.points.forEach { p -> put(JSONArray().put(p.x).put(p.y).put(p.z)) } })
         put("closed", m.closed)
+        put("smooth", m.smooth)
         put("photo", m.photo ?: JSONObject.NULL)
         put("createdAt", m.createdAt)
         put("deletedAt", m.deletedAt ?: JSONObject.NULL)
@@ -102,6 +114,7 @@ object ItemJson {
             (0 until a.length()).map { k -> a.getJSONArray(k).let { p -> V3(p.getDouble(0), p.getDouble(1), p.getDouble(2)) } }
         }.orEmpty(),
         closed = o.optBoolean("closed", false),
+        smooth = o.optBoolean("smooth", false),
         photo = o.optStr("photo"),
         createdAt = o.optLong("createdAt"),
         deletedAt = o.optLongOrNull("deletedAt"),
