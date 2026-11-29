@@ -29,3 +29,4 @@ Bryan's answers, newest last. A later answer names what it replaces.
 | Nov 29, 2026 | Where to measure along the surface | "On the 3D model": turn it, tap two points, the line follows the surface; saved with the item's measurements |
 | Nov 29, 2026 | 3D file in Save to phone / Share | "Both": OBJ and GLB |
 | Nov 29, 2026 | Scan colors | "Keep colors" |
+| Nov 29, 2026 | Scan mockups | "Good, ship": approved as shown, and ship once built and tested |
