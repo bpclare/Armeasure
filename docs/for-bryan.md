@@ -4,10 +4,11 @@ Open items first. Tick them off here (or tell Claude and it will).
 
 ## Open
 
-1. Install build 3: open AR Measure, tap INSTALL on "Update ready", confirm. The bottom of Home should say
-   "Build 3 · ac9262b".
+1. Install build 4: open AR Measure, tap Install on "Update ready", confirm. The last line of Home's ⋯ menu should
+   say "Build 4 · 8ec662c".
 2. Try AR Measure on a real seat with a tape measure alongside: measure each checklist item in AR, then type the tape
-   reading into each one (tap the measurement, "Tape reading"). Tell Claude what is off.
+   reading into each one (tap the measurement, "Tape reading"). Trace a bolster or cushion edge too, and compare the
+   smoothed number with the tape. Tell Claude what is off.
 
 ## Done
 
