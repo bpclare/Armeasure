@@ -109,3 +109,27 @@ fun project(p: V3, view: FloatArray, projection: FloatArray, w: Float, h: Float)
 
 private fun mul(m: FloatArray, v: DoubleArray) =
     DoubleArray(4) { r -> m[r] * v[0] + m[4 + r] * v[1] + m[8 + r] * v[2] + m[12 + r] * v[3] }
+
+/** A trace's length: its pieces, plus the piece back to the start when the loop is closed. */
+fun traceLength(points: List<V3>, closed: Boolean) =
+    pathLength(points) + if (closed && points.size >= 3) distance(points.last(), points.first()) else 0.0
+
+/** How close the aim must come to a trace's first point to close the loop (Bryan, Nov 29): about an inch in space... */
+const val CLOSE_REACH_M = 0.0254
+/** ...or this many dp from the first dot on the screen, whichever comes first. */
+const val CLOSE_REACH_DP = 28f
+
+/**
+ * True when the ring is over a trace's first point, so a tap closes the loop instead of adding a point on top of it
+ * (Bryan, Nov 29: "When 2 measurement points are on top of each other when measuring a curve that should complete a
+ * circle and close the measurement"). Needs at least 3 points. aim: the 3D point under the ring; first: the first dot
+ * on the screen; center: the ring's position; reachPx: CLOSE_REACH_DP in pixels.
+ */
+fun nearStart(points: List<V3>, aim: V3?, first: Pt?, center: Pt, reachPx: Float): Boolean {
+    if (points.size < 3) return false
+    if (aim != null && distance(aim, points.first()) <= CLOSE_REACH_M) return true
+    if (first == null) return false
+    val dx = first.x - center.x
+    val dy = first.y - center.y
+    return dx * dx + dy * dy <= reachPx * reachPx
+}

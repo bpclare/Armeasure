@@ -286,6 +286,7 @@ class MeasureActivity : ComponentActivity() {
                     arMeters = c.meters,
                     tapeMeters = replace?.tapeMeters,
                     points = c.points,
+                    closed = c.closed,
                     photo = photoName,
                     createdAt = now,
                 )
@@ -328,7 +329,7 @@ class MeasureActivity : ComponentActivity() {
             }
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    FilledTonalButton(onClick = { finish() }) { Text(if (replaceId != null) "CANCEL" else "DONE") }
+                    FilledTonalButton(onClick = { finish() }) { Text(if (replaceId != null) "Cancel" else "Done") }
                     Spacer(Modifier.padding(4.dp))
                     Box(
                         Modifier.weight(1f).background(Color(0xCC000000), RoundedCornerShape(10.dp))
@@ -364,7 +365,7 @@ class MeasureActivity : ComponentActivity() {
                 val empty = snapNow?.points.isNullOrEmpty()
                 Column(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 560.dp)) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    listOf(Kind.LINE to "LINE (2 points)", Kind.PATH to "TRACE (a curve)").forEachIndexed { i, (k, label) ->
+                    listOf(Kind.LINE to "Line (2 points)", Kind.PATH to "Trace (a curve)").forEachIndexed { i, (k, label) ->
                         SegmentedButton(
                             selected = u.kind == k,
                             onClick = {
@@ -377,14 +378,19 @@ class MeasureActivity : ComponentActivity() {
                     }
                 }
                 Spacer(Modifier.padding(4.dp))
+                // Close loop (Bryan, Nov 29: "Both"): joins the last point to the first, as tapping on the first dot does.
+                if (snapNow?.canClose == true && !u.saving) {
+                    FilledTonalButton(onClick = { renderer.queue += Cmd.Close }, modifier = Modifier.fillMaxWidth()) { Text("Close loop") }
+                    Spacer(Modifier.padding(2.dp))
+                }
                 val ready = snapNow?.complete == true && !u.saving
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    FilledTonalButton(onClick = { renderer.queue += Cmd.Undo }, enabled = !empty && !u.saving, modifier = Modifier.weight(1f)) { Text("UNDO") }
-                    FilledTonalButton(onClick = { capture(false) }, enabled = ready, modifier = Modifier.weight(1f)) { Text("SAVE") }
+                    FilledTonalButton(onClick = { renderer.queue += Cmd.Undo }, enabled = !empty && !u.saving, modifier = Modifier.weight(1f)) { Text(if (snapNow?.closed == true) "Open loop" else "Undo") }
+                    FilledTonalButton(onClick = { capture(false) }, enabled = ready, modifier = Modifier.weight(1f)) { Text("Save") }
                     Button(
                         onClick = { capture(true) }, enabled = ready, modifier = Modifier.weight(1.4f),
                         colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Color.Black),
-                    ) { Text("PHOTO + SAVE", fontWeight = FontWeight.Bold) }
+                    ) { Text("Photo + Save", fontWeight = FontWeight.Bold) }
                 }
                 }
             }
@@ -419,11 +425,13 @@ class MeasureActivity : ComponentActivity() {
         val far = (s.aimDistM ?: 0.0) > 1.5
         val n = s.points.size
         return when {
-            s.complete && s.kind == Kind.LINE -> "Tap SAVE, or PHOTO + SAVE to keep a picture of it. UNDO moves the end."
+            s.complete && s.kind == Kind.LINE -> "Tap Save, or Photo + Save to keep a picture of it. Undo moves the end."
+            s.closed -> "Loop closed. Tap Save, or Photo + Save. Open loop to keep tracing."
+            s.nearStart -> "You're back at the start. Tap to close the loop."
             !s.aim -> if (s.depth) "Move a little closer, slowly, until the ring turns green." else "Aim at a spot with some detail until the ring turns green."
             n == 0 -> "Put the ring on where it starts and tap anywhere." + if (far) " Get within about 3 ft for accuracy." else ""
             s.kind == Kind.LINE -> "Now the ring on where it ends, and tap."
-            else -> "Tap along the curve, a point every few inches. SAVE when you reach the end ($n points)."
+            else -> "Tap along the curve, a point every few inches ($n points). Save at the end, or come back to the first dot to close a loop."
         }
     }
 }
@@ -443,11 +451,11 @@ internal fun NamePanel(start: String, checklist: Checklist?, item: Item?, unit: 
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = back) { Text("‹ BACK", color = Color.White) }
+                TextButton(onClick = back) { Text("‹ Back", color = Color.White) }
                 Text("What are you measuring?", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White)
             }
             OutlinedTextField(text, { text = it }, singleLine = true, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
-            Button(onClick = { if (text.isNotBlank()) onPick(text.trim(), null) }, modifier = Modifier.fillMaxWidth()) { Text("USE NAME") }
+            Button(onClick = { if (text.isNotBlank()) onPick(text.trim(), null) }, modifier = Modifier.fillMaxWidth()) { Text("Use name") }
             if (checklist != null && item != null) {
                 Text("${checklist.name} checklist", fontWeight = FontWeight.Bold, color = Color.White)
                 checklist.steps.forEach { step ->
@@ -476,7 +484,7 @@ internal fun HelpPanel(onClose: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onClose) { Text("‹ BACK", color = Color.White) }
+                TextButton(onClick = onClose) { Text("‹ Back", color = Color.White) }
                 Text("Help", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White)
             }
             HELP.take(3).forEach { (title, body) ->

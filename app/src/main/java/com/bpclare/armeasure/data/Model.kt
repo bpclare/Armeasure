@@ -24,6 +24,8 @@ data class Measurement(
     val createdAt: Long,
     /** Set when deleted: hidden, kept, restorable. */
     val deletedAt: Long? = null,
+    /** A trace closed back on its first point (a loop round a shape); its length includes the piece back to the start. */
+    val closed: Boolean = false,
 ) {
     val meters: Double? get() = tapeMeters ?: arMeters
 }
@@ -71,6 +73,7 @@ object ItemJson {
         put("arMeters", m.arMeters ?: JSONObject.NULL)
         put("tapeMeters", m.tapeMeters ?: JSONObject.NULL)
         put("points", JSONArray().apply { m.points.forEach { p -> put(JSONArray().put(p.x).put(p.y).put(p.z)) } })
+        put("closed", m.closed)
         put("photo", m.photo ?: JSONObject.NULL)
         put("createdAt", m.createdAt)
         put("deletedAt", m.deletedAt ?: JSONObject.NULL)
@@ -98,6 +101,7 @@ object ItemJson {
         points = o.optJSONArray("points")?.let { a ->
             (0 until a.length()).map { k -> a.getJSONArray(k).let { p -> V3(p.getDouble(0), p.getDouble(1), p.getDouble(2)) } }
         }.orEmpty(),
+        closed = o.optBoolean("closed", false),
         photo = o.optStr("photo"),
         createdAt = o.optLong("createdAt"),
         deletedAt = o.optLongOrNull("deletedAt"),

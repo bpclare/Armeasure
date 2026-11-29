@@ -22,6 +22,10 @@ data class Snap(
     val aim: Boolean,
     val aimDistM: Double?,
     val kind: Kind,
+    /** A trace joined back to its first point. */
+    val closed: Boolean = false,
+    /** The ring is over the first point: a tap closes the loop. */
+    val nearStart: Boolean = false,
     val points: List<V3>,
     val screen: List<Pt?>,
     val totalM: Double,
@@ -31,7 +35,9 @@ data class Snap(
     val h: Int,
 ) {
     val complete get() = if (kind == Kind.LINE) points.size == 2 else points.size >= 2
-    val canAdd get() = kind == Kind.PATH || points.size < 2
+    val canAdd get() = !closed && (kind == Kind.PATH || points.size < 2)
+    /** The Close loop button: a trace of 3 points or more, still open. */
+    val canClose get() = kind == Kind.PATH && !closed && points.size >= 3
 }
 
 object Overlay {
@@ -56,11 +62,24 @@ object Overlay {
             c.drawLine(a.x, a.y, b.x, b.y, outline)
             c.drawLine(a.x, a.y, b.x, b.y, line)
         }
-        // The line still being drawn: the last point to the ring.
+        // A closed loop: the last point joined back to the first.
+        val first = s.screen.firstOrNull()
         val last = s.screen.lastOrNull()
-        if (live && last != null && s.canAdd && s.aim) {
+        if (s.closed && first != null && last != null) {
+            c.drawLine(last.x, last.y, first.x, first.y, outline)
+            c.drawLine(last.x, last.y, first.x, first.y, line)
+        }
+        // The line still being drawn: the last point to the ring (to the first dot when the tap would close the loop).
+        if (live && last != null && s.canAdd && (s.aim || s.nearStart)) {
+            val to = if (s.nearStart && first != null) first else com.bpclare.armeasure.geo.Pt(cx, cy)
             val dash = Paint(line).apply { pathEffect = DashPathEffect(floatArrayOf(10 * d, 8 * d), 0f) }
-            c.drawLine(last.x, last.y, cx, cy, dash)
+            c.drawLine(last.x, last.y, to.x, to.y, dash)
+        }
+        // The first dot lights up when a tap would close the loop on it.
+        if (live && s.nearStart && first != null) {
+            c.drawCircle(first.x, first.y, 16 * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x553DDC84; style = Paint.Style.FILL })
+            c.drawCircle(first.x, first.y, 16 * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = GREEN; style = Paint.Style.STROKE; strokeWidth = 3 * d })
+            pill(c, "Tap to close", first.x, first.y - 34 * d, d)
         }
         for (p in s.screen) {
             if (p == null) continue
@@ -78,7 +97,8 @@ object Overlay {
                 pill(c, fmtLength(s.liveM, unit), (last.x + cx) / 2, (last.y + cy) / 2, d)
             }
         } else if (last != null && s.points.size >= 2) {
-            pill(c, fmtLength(s.totalM + if (live && s.aim) (s.liveM ?: 0.0) else 0.0, unit), last.x, last.y - 26 * d, d)
+            val at = if (s.closed && first != null) first else last
+            pill(c, fmtLength(s.totalM + if (live && s.aim && !s.closed) (s.liveM ?: 0.0) else 0.0, unit), at.x, at.y - 26 * d, d)
         }
 
         if (live) {

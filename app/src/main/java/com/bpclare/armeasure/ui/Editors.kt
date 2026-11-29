@@ -148,7 +148,7 @@ fun MeasurementScreen(env: Env, itemId: String, mid: String) {
     }
     val done = { save(); env.nav.back() }
 
-    EditorScaffold(m.name, onBack = done, action = "SAVE", onAction = done) {
+    EditorScaffold(m.name, onBack = done, action = "Save", onAction = done) {
         if (m.photo != null) {
             Thumb(env.store.file(itemId, m.photo), Modifier.fillMaxWidth().aspectRatio(0.75f), maxPx = 1200, crop = false) {
                 save()
@@ -157,7 +157,7 @@ fun MeasurementScreen(env: Env, itemId: String, mid: String) {
             Muted("Tap the photo to see it full size.")
         }
         Text(
-            "AR read " + (m.arMeters?.let { fmtBoth(it, unit) } ?: "nothing") + if (m.kind == Kind.PATH) " · traced, ${m.points.size} points" else "",
+            "AR read " + (m.arMeters?.let { fmtBoth(it, unit) } ?: "nothing") + if (m.kind == Kind.PATH) " · traced, ${m.points.size} points" + (if (m.closed) ", closed loop" else "") else "",
             fontSize = 15.sp,
         )
         OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
@@ -174,7 +174,7 @@ fun MeasurementScreen(env: Env, itemId: String, mid: String) {
                 save()
                 env.nav.back()
                 ctx.startActivity(MeasureActivity.intent(ctx, itemId, m.name, m.kind, replaceId = mid))
-            }) { Text("RETAKE IN AR") }
+            }) { Text("Retake in AR") }
             OutlinedButton(onClick = {
                 env.store.update(itemId) { it.copy(measurements = it.measurements.map { x -> if (x.id == mid) x.copy(deletedAt = System.currentTimeMillis()) else x }) }
                 env.changed()
@@ -182,10 +182,10 @@ fun MeasurementScreen(env: Env, itemId: String, mid: String) {
                 env.undoable("${m.name} deleted") {
                     env.store.update(itemId) { it.copy(measurements = it.measurements.map { x -> if (x.id == mid) x.copy(deletedAt = null) else x }) }
                 }
-            }) { Text("DELETE", color = MaterialTheme.colorScheme.error) }
+            }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
         }
         Spacer(Modifier.size(8.dp))
-        Button(onClick = done, modifier = Modifier.fillMaxWidth()) { Text("SAVE", fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp)) }
+        Button(onClick = done, modifier = Modifier.fillMaxWidth()) { Text("Save", fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp)) }
     }
 }
 

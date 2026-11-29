@@ -14,9 +14,12 @@ import android.os.Looper
 import com.bpclare.armeasure.data.Kind
 import com.bpclare.armeasure.geo.LengthUnit
 import com.bpclare.armeasure.geo.V3
+import com.bpclare.armeasure.geo.CLOSE_REACH_DP
+import com.bpclare.armeasure.geo.Pt
 import com.bpclare.armeasure.geo.distance
+import com.bpclare.armeasure.geo.nearStart
+import com.bpclare.armeasure.geo.traceLength
 import com.bpclare.armeasure.geo.fmtLength
-import com.bpclare.armeasure.geo.pathLength
 import com.bpclare.armeasure.geo.project
 import com.google.ar.core.Anchor
 import com.google.ar.core.DepthPoint
@@ -37,11 +40,13 @@ sealed interface Cmd {
     data object Tap : Cmd
     data object Undo : Cmd
     data object Reset : Cmd
+    /** Joins a trace's last point to its first (3 points or more). */
+    data object Close : Cmd
     data class Mode(val kind: Kind) : Cmd
     data class Capture(val photo: Boolean, val name: String, val unit: LengthUnit) : Cmd
 }
 
-class Captured(val kind: Kind, val meters: Double, val points: List<V3>, val photo: Bitmap?)
+class Captured(val kind: Kind, val meters: Double, val points: List<V3>, val photo: Bitmap?, val closed: Boolean = false)
 
 class MeasureRenderer(
     private val density: Float,
@@ -60,6 +65,8 @@ class MeasureRenderer(
     @Volatile private var geometryChanged = false
     private val anchors = mutableListOf<Anchor>()
     private var kind = Kind.LINE
+    /** The trace was closed back on its first point: no more points until Undo opens it. */
+    private var closed = false
     private val view = FloatArray(16)
     private val proj = FloatArray(16)
 
@@ -93,13 +100,23 @@ class MeasureRenderer(
         val hit = if (tracking) pick(frame.hitTest(w / 2f, h / 2f)) else null
         val aim = hit?.hitPose?.let(::v3)
 
+        // The ring over the first point of a trace of 3 or more: a tap closes the loop (Bryan, Nov 29).
+        val startNow = anchors.firstOrNull()?.let { v3(it.pose) }
+        val near = kind == Kind.PATH && !closed && startNow != null && nearStart(
+            anchors.map { v3(it.pose) }, aim, project(startNow, view, proj, w.toFloat(), h.toFloat()), Pt(w / 2f, h / 2f), CLOSE_REACH_DP * density,
+        )
+
         val caps = mutableListOf<Cmd.Capture>()
         while (true) {
             when (val c = queue.poll() ?: break) {
-                Cmd.Tap -> if (hit != null && (kind == Kind.PATH || anchors.size < 2)) {
+                Cmd.Tap -> if (near) {
+                    closed = true
+                } else if (hit != null && !closed && (kind == Kind.PATH || anchors.size < 2)) {
                     runCatching { hit.createAnchor() }.getOrNull()?.let { anchors += it }
                 }
-                Cmd.Undo -> anchors.removeLastOrNull()?.detach()
+                Cmd.Close -> if (kind == Kind.PATH && anchors.size >= 3) closed = true
+                // Undo on a closed loop opens it again; else it takes the last point back.
+                Cmd.Undo -> if (closed) closed = false else anchors.removeLastOrNull()?.detach()
                 Cmd.Reset -> clear()
                 is Cmd.Mode -> if (anchors.isEmpty()) kind = c.kind
                 is Cmd.Capture -> caps += c
@@ -107,7 +124,7 @@ class MeasureRenderer(
         }
 
         val pts = anchors.map { v3(it.pose) }
-        val total = pathLength(pts)
+        val total = traceLength(pts, closed)
         val snap = Snap(
             tracking = tracking,
             status = if (tracking) null else statusOf(camera.trackingFailureReason),
@@ -115,10 +132,12 @@ class MeasureRenderer(
             aim = aim != null,
             aimDistM = aim?.let { distance(it, v3(camera.pose)) },
             kind = kind,
+            closed = closed,
+            nearStart = near,
             points = pts,
             screen = pts.map { project(it, view, proj, w.toFloat(), h.toFloat()) },
             totalM = total,
-            liveM = if (aim != null && pts.isNotEmpty()) distance(pts.last(), aim) else null,
+            liveM = if (aim != null && pts.isNotEmpty() && !closed) distance(pts.last(), aim) else null,
             w = w,
             h = h,
         )
@@ -127,7 +146,7 @@ class MeasureRenderer(
         for (c in caps) {
             if (!snap.complete) continue
             val photo = if (c.photo) grab(snap, "${c.name}: ${fmtLength(total, c.unit)}", c.unit) else null
-            val out = Captured(kind, total, pts, photo)
+            val out = Captured(kind, total, pts, photo, closed)
             clear()
             main.post { onCaptured(out) }
         }
@@ -139,6 +158,7 @@ class MeasureRenderer(
     }
 
     private fun clear() {
+        closed = false
         anchors.forEach { it.detach() }
         anchors.clear()
     }

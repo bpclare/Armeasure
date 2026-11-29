@@ -37,6 +37,12 @@ class ExportAndUpdateTest {
         assertEquals("\"Cushion, \"\"front\"\"\",trace,10.50,26.7,10.00,10.50,0,", lines[2])
     }
 
+    @Test fun aClosedLoopSaysSo() {
+        val loop = item.copy(measurements = listOf(Measurement("c", "Door outline", Kind.PATH, 61.25 / M_TO_IN, null, emptyList(), closed = true, photo = null, createdAt = 3)))
+        assertTrue(ZipExport.csv(loop).lines()[1].startsWith("Door outline,loop,61.25,"))
+        assertTrue(ZipExport.summary(loop, LengthUnit.IN).contains("Door outline: 61¼ in (155.6 cm) (traced, 0 points, closed loop)"))
+    }
+
     @Test fun summaryReads() {
         val s = ZipExport.summary(item, LengthUnit.IN)
         assertTrue(s, s.contains("Back height: 22¼ in (56.5 cm)"))

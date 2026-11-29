@@ -13,6 +13,11 @@ import com.bpclare.armeasure.geo.parseInches
 import com.bpclare.armeasure.geo.parseLength
 import com.bpclare.armeasure.geo.pathLength
 import com.bpclare.armeasure.geo.project
+import com.bpclare.armeasure.geo.Pt
+import com.bpclare.armeasure.geo.nearStart
+import com.bpclare.armeasure.geo.traceLength
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -89,5 +94,30 @@ class GeometryTest {
         // A view matrix moving the world 1 m forward (the camera stepped back).
         val back = identity.copyOf().also { it[14] = -1f }
         assertNotNull(project(V3(0.0, 0.0, 0.5), back, persp, 1000f, 2000f))
+    }
+
+    // Bryan, Nov 29: tracing round a shape and coming back to the first dot closes the loop.
+    @Test fun aClosedLoopAddsThePieceBackToTheStart() {
+        // A 10 × 20 in rectangle traced by its four corners.
+        val sq = listOf(V3(0.0, 0.0, 0.0), V3(inch(10.0), 0.0, 0.0), V3(inch(10.0), inch(20.0), 0.0), V3(0.0, inch(20.0), 0.0))
+        assertEquals(40.0, traceLength(sq, closed = false) * M_TO_IN, 1e-9)
+        assertEquals(60.0, traceLength(sq, closed = true) * M_TO_IN, 1e-9)
+        // Two points can't make a loop.
+        assertEquals(10.0, traceLength(sq.take(2), closed = true) * M_TO_IN, 1e-9)
+    }
+
+    @Test fun theRingOverTheFirstDotClosesTheLoop() {
+        val pts = listOf(V3(0.0, 0.0, -1.0), V3(0.5, 0.0, -1.0), V3(0.5, 0.5, -1.0))
+        val center = Pt(500f, 1000f)
+        // Within about an inch of the first point in space.
+        assertTrue(nearStart(pts, V3(0.02, 0.0, -1.0), null, center, 56f))
+        // Farther in space, but the first dot is under the ring on the screen.
+        assertTrue(nearStart(pts, V3(0.2, 0.0, -1.0), Pt(520f, 1030f), center, 56f))
+        // Neither.
+        assertFalse(nearStart(pts, V3(0.2, 0.0, -1.0), Pt(700f, 1000f), center, 56f))
+        // Fewer than 3 points never closes, even on top of the first.
+        assertFalse(nearStart(pts.take(2), pts[0], center, center, 56f))
+        // No aim and no dot on screen.
+        assertFalse(nearStart(pts, null, null, center, 56f))
     }
 }

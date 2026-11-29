@@ -81,7 +81,7 @@ fun Centered(content: @Composable BoxScope.() -> Unit) {
 
 /** The back arrow in a screen's top bar. */
 @Composable
-fun BackButton(onClick: () -> Unit) = TextButton(onClick = onClick) { Text("‹ BACK", fontSize = 15.sp) }
+fun BackButton(onClick: () -> Unit) = TextButton(onClick = onClick) { Text("‹ Back", fontSize = 15.sp) }
 
 object Prefs {
     private fun p(ctx: Context) = ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE)

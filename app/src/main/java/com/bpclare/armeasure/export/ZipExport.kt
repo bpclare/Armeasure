@@ -45,7 +45,7 @@ object ZipExport {
         for (m in item.live) {
             rows += listOf(
                 cell(m.name),
-                if (m.kind == Kind.PATH) "trace" else "line",
+                if (m.kind == Kind.LINE) "line" else if (m.closed) "loop" else "trace",
                 num(m.meters, M_TO_IN, 2),
                 num(m.meters, 100.0, 1),
                 num(m.arMeters, M_TO_IN, 2),
@@ -65,7 +65,7 @@ object ZipExport {
         for (m in item.live) {
             val v = m.meters?.let { fmtBoth(it, unit) } ?: "not measured"
             val how = buildList {
-                if (m.kind == Kind.PATH) add("traced, ${m.points.size} points")
+                if (m.kind == Kind.PATH) add("traced, ${m.points.size} points" + if (m.closed) ", closed loop" else "")
                 if (m.tapeMeters != null) add("tape")
             }
             appendLine("${m.name}: $v${if (how.isEmpty()) "" else " (${how.joinToString(", ")})"}")

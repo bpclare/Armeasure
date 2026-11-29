@@ -29,7 +29,7 @@ class DataTest {
             id = "a1", name = "Driver seat", template = "car_seat", notes = "Grey cloth", createdAt = 10, updatedAt = 20,
             measurements = listOf(
                 m("Back height", 0.56, tape = 0.565, photo = "m-1.jpg"),
-                Measurement("p", "Over the top", Kind.PATH, 0.9, null, listOf(V3(0.0, 0.1, 0.2), V3(1.0, 1.5, -2.0)), null, 5),
+                Measurement("p", "Over the top", Kind.PATH, 0.9, null, listOf(V3(0.0, 0.1, 0.2), V3(1.0, 1.5, -2.0)), closed = true, photo = null, createdAt = 5),
             ),
             photos = listOf("p-1.jpg"),
         )

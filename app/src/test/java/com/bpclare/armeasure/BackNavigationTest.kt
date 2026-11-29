@@ -153,7 +153,7 @@ class BackNavigationTest {
     @Test fun aDeletedMeasurementComesBackWithUndo() {
         openItem()
         compose.onNodeWithText("Back height").performClick()
-        compose.onNodeWithText("DELETE").performClick()
+        compose.onNodeWithText("Delete").performClick()
         compose.waitForIdle()
         assertEquals(0, store.get(itemId)!!.live.size)
         compose.onNodeWithText("UNDO").performClick()
