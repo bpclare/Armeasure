@@ -40,6 +40,9 @@ class ScanRenderer(
     @Volatile var session: Session? = null
     @Volatile var rotation = 0
     @Volatile var scanning = true
+    /** The scan's log (Bryan, Nov 29): each fused frame and tracking changes are noted. */
+    @Volatile var log: ScanLog? = null
+    private var wasTracking: Boolean? = null
     @Volatile private var geometryChanged = false
     @Volatile private var coverage = FloatArray(0)
     @Volatile private var cells = 0
@@ -76,6 +79,10 @@ class ScanRenderer(
         val camera = frame.camera
         bg.draw(frame)
         val tracking = camera.trackingState == TrackingState.TRACKING
+        if (wasTracking != tracking) {
+            log?.event(if (tracking) "Tracking" else "Tracking lost: ${camera.trackingFailureReason}")
+            wasTracking = tracking
+        }
         val view = FloatArray(16)
         val proj = FloatArray(16)
         camera.getViewMatrix(view, 0)
@@ -124,8 +131,10 @@ class ScanRenderer(
             val df = DepthFrame(dw, dh, mm, confidence, f[0] * sx, f[1] * sy, c[0] * sx, c[1] * sy)
             worker.execute {
                 try {
+                    val t0 = System.currentTimeMillis()
                     tsdf.integrate(df, pose, rgb?.let { a -> { u: Int, v: Int -> a[v * dw + u] } })
                     cells = tsdf.coveredCells
+                    log?.frame(df, pose, rgb, System.currentTimeMillis() - t0, cells)
                     val now = System.currentTimeMillis()
                     if (now - lastCoverage > 400) {
                         coverage = tsdf.coverage(25_000)

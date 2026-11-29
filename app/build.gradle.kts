@@ -63,6 +63,9 @@ android {
         // ./gradlew testDebugUnitTest -Pscreenshots --tests '*ScreenshotTour*': pictures of every screen (Before / After
         // mockups) into app/build/screenshots. Skipped otherwise.
         unitTests.all {
+            // ./gradlew testDebugUnitTest --tests '*ScanReplay*' -Preplay=<scan log zip>: replays a scan from the phone.
+            listOf("replay", "replayVoxel", "replayTruncation", "replayMinDepth", "replayMaxDepth", "replayMinConfidence", "replayMinWeight", "replayTag", "replayOut")
+                .forEach { k -> project.findProperty(k)?.let { v -> it.systemProperty(k, v.toString()) } }
             if (project.hasProperty("screenshots")) {
                 it.systemProperty("screenshots", layout.buildDirectory.dir("screenshots").get().asFile.path)
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")

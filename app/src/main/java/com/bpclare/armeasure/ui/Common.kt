@@ -139,6 +139,9 @@ object Prefs {
     private fun p(ctx: Context) = ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE)
     fun unit(ctx: Context) = runCatching { LengthUnit.valueOf(p(ctx).getString("unit", "IN")!!) }.getOrDefault(LengthUnit.IN)
     fun setUnit(ctx: Context, u: LengthUnit) = p(ctx).edit().putString("unit", u.name).apply()
+    /** Save a log of each scan to Downloads (Bryan, Nov 29; on to start, while scanning is being tuned). */
+    fun scanLogs(ctx: Context) = p(ctx).getBoolean("scanLogs", true)
+    fun setScanLogs(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("scanLogs", on).apply()
 }
 
 /** A picture decoded no bigger than it needs to be (its longest side about maxPx). */

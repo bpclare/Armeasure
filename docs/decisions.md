@@ -30,3 +30,4 @@ Bryan's answers, newest last. A later answer names what it replaces.
 | Nov 29, 2026 | 3D file in Save to phone / Share | "Both": OBJ and GLB |
 | Nov 29, 2026 | Scan colors | "Keep colors" |
 | Nov 29, 2026 | Scan mockups | "Good, ship": approved as shown, and ship once built and tested |
+| Nov 29, 2026 | "Let's log what's going on so you can read it and we can make judgements. First scan is rough" | "Stats plus a depth recording": each scan logs a readable summary, per-frame numbers and a recording of every few frames' raw depth, confidence, color and pose, so Claude can replay it. "Save to Downloads only": saved automatically to Downloads, AR Measure, Scan logs; Bryan attaches it in the chat |

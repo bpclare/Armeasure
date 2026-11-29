@@ -14,6 +14,18 @@ import com.bpclare.armeasure.export.ZipExport
 import java.io.File
 
 object Exports {
+    /** Saves a scan's log ZIP to Downloads/AR Measure/Scan logs; returns where it went. */
+    fun saveScanLog(ctx: Context, name: String, write: (java.io.OutputStream) -> Unit): String {
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, name)
+            put(MediaStore.Downloads.MIME_TYPE, "application/zip")
+            put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/AR Measure/Scan logs")
+        }
+        val uri = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("Downloads refused the file")
+        ctx.contentResolver.openOutputStream(uri)!!.use { write(it) }
+        return "Downloads/AR Measure/Scan logs/$name"
+    }
+
     private fun scanBase(item: Item, scan: com.bpclare.armeasure.data.Scan) = "${ZipExport.safe(item.name)}-${ZipExport.safe(scan.name)}"
 
     /** A scan's two 3D files (GLB as saved, OBJ made from it) written by `write`. */

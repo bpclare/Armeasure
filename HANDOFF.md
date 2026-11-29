@@ -45,6 +45,9 @@ photos). Started from Contrain's AR window measure (bpclare/Contrain `web/photos
   orbit camera, ScanActivity and its controls); the viewer is `ui/ScanScreen.kt`. A scan's model is stored as GLB in
   the item's folder; scan measurements carry `scanId` and are never smoothed. Fusion was only tested on synthetic,
   noise-free depth: real ARCore depth on Bryan's phone is the open question.
+- Scan logs (Nov 29): `scan/ScanLog.kt` writes log.txt, log.json and recording.bin (raw depth, confidence, color,
+  pose of every third fused frame, up to 200) to Downloads/AR Measure/Scan logs. Replay one here with
+  `./gradlew testDebugUnitTest --tests '*ScanReplay*' -Preplay=<zip> [-PreplayVoxel=.. -PreplayMaxDepth=.. -PreplayMinConfidence=.. -PreplayMinWeight=.. -PreplayTag=..]`.
 - Checklists live in `files/checklists.json` (seeded from `Checklists.DEFAULTS` the first time). Items refer to one by
   id; steps match measurements by name.
 

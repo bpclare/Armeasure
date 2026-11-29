@@ -59,6 +59,8 @@ class ScanActivity : ComponentActivity() {
     private lateinit var surface: GLSurfaceView
     private lateinit var renderer: ScanRenderer
     private val snap = MutableStateFlow<ScanSnap?>(null)
+    private var log: ScanLog? = null
+    private var logged = false
     private val ui = MutableStateFlow(ScanUi("Scan", 1))
 
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
@@ -76,6 +78,21 @@ class ScanActivity : ComponentActivity() {
         ui.value = ScanUi(SCAN_NAMES.firstOrNull { it !in used } ?: "Scan $number", number)
 
         renderer = ScanRenderer(tsdf, worker) { snap.value = it }
+        if (com.bpclare.armeasure.ui.Prefs.scanLogs(this)) {
+            log = runCatching {
+                ScanLog(
+                    File(cacheDir, "scanlogs/${System.currentTimeMillis()}"),
+                    linkedMapOf(
+                        "App" to "Build ${com.bpclare.armeasure.BuildConfig.VERSION_CODE} · ${com.bpclare.armeasure.BuildConfig.COMMIT}",
+                        "Phone" to "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}",
+                        "Item" to item.name,
+                        "Started" to java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date()),
+                    ),
+                    tsdf,
+                )
+            }.getOrNull()
+            renderer.log = log
+        }
         renderer.rotation = rotationNow()
         (getSystemService(DISPLAY_SERVICE) as DisplayManager).registerDisplayListener(displays, null)
         surface = GLSurfaceView(this).apply {
@@ -128,9 +145,11 @@ class ScanActivity : ComponentActivity() {
                 val s = Session(this)
                 if (!s.isDepthModeSupported(Config.DepthMode.AUTOMATIC)) {
                     s.close()
+                    log?.event("Depth: not supported on this phone")
                     ui.update { it.copy(error = "This phone can't sense depth, so it can't scan. Measuring in AR still works.") }
                     return
                 }
+                log?.event("Depth: supported; raw depth used")
                 s.configure(Config(s).apply {
                     focusMode = Config.FocusMode.AUTO
                     updateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE
@@ -164,6 +183,7 @@ class ScanActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (!logged) saveLog("Closed without finishing", emptyMap())
         runCatching { (getSystemService(DISPLAY_SERVICE) as DisplayManager).unregisterDisplayListener(displays) }
         renderer.session = null
         session?.close()
@@ -171,9 +191,24 @@ class ScanActivity : ComponentActivity() {
         worker.shutdown()
     }
 
+    /** Writes the scan's log to Downloads (once); runs on the fusion worker so it follows the last fused frame. */
+    private fun saveLog(outcome: String, mesh: Map<String, String>) {
+        val l = log ?: return
+        if (logged) return
+        logged = true
+        val name = "scan-log-${com.bpclare.armeasure.export.ZipExport.safe(ui.value.name)}-${java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())}.zip"
+        val ctx = applicationContext
+        val job = Runnable {
+            runCatching { com.bpclare.armeasure.ui.Exports.saveScanLog(ctx, name) { out -> l.finish(outcome, mesh, out) } }
+            l.discard()
+        }
+        if (worker.isShutdown) Thread(job).start() else worker.execute(job)
+    }
+
     private fun togglePause() {
         val paused = !ui.value.paused
         renderer.scanning = !paused
+        log?.event(if (paused) "Paused" else "Resumed")
         ui.update { it.copy(paused = paused) }
     }
 
@@ -183,7 +218,10 @@ class ScanActivity : ComponentActivity() {
         ui.update { it.copy(building = true, error = null) }
         val name = ui.value.name
         worker.execute {
+            val t0 = System.currentTimeMillis()
             val mesh = runCatching { tsdf.extract() }.getOrNull()
+            val buildMs = System.currentTimeMillis() - t0
+            log?.event("Finish scan: model built in $buildMs ms, ${mesh?.vertexCount ?: 0} points, ${mesh?.triangleCount ?: 0} triangles")
             if (mesh == null || mesh.triangleCount == 0) {
                 runOnUiThread {
                     renderer.scanning = !ui.value.paused
@@ -204,10 +242,25 @@ class ScanActivity : ComponentActivity() {
                     ui.update { it.copy(building = false, error = "The scan couldn't be saved. Check the phone has free space and try Finish scan again.") }
                     return@runOnUiThread
                 }
+                saveLog("Finished", meshStats(mesh, buildMs))
                 setResult(RESULT_OK, Intent().putExtra(RESULT_SCAN, id))
                 finish()
             }
         }
+    }
+
+    private fun meshStats(m: Mesh, buildMs: Long): Map<String, String> {
+        val p = m.positions
+        var minX = Float.MAX_VALUE; var minY = Float.MAX_VALUE; var minZ = Float.MAX_VALUE
+        var maxX = -Float.MAX_VALUE; var maxY = -Float.MAX_VALUE; var maxZ = -Float.MAX_VALUE
+        for (i in 0 until m.vertexCount) {
+            minX = minOf(minX, p[3 * i]); maxX = maxOf(maxX, p[3 * i]); minY = minOf(minY, p[3 * i + 1]); maxY = maxOf(maxY, p[3 * i + 1])
+            minZ = minOf(minZ, p[3 * i + 2]); maxZ = maxOf(maxZ, p[3 * i + 2])
+        }
+        return linkedMapOf(
+            "points" to "${m.vertexCount}", "triangles" to "${m.triangleCount}", "built in" to "$buildMs ms",
+            "size (m)" to String.format(java.util.Locale.US, "%.2f x %.2f x %.2f", maxX - minX, maxY - minY, maxZ - minZ),
+        )
     }
 
     @Composable
@@ -217,7 +270,7 @@ class ScanActivity : ComponentActivity() {
         var naming by remember { mutableStateOf(false) }
         var helping by remember { mutableStateOf(false) }
         var asking by remember { mutableStateOf(false) }
-        val cancel = { if ((s?.cells ?: 0) > 0 && !u.building) asking = true else finish() }
+        val cancel = { if ((s?.cells ?: 0) > 0 && !u.building) asking = true else { saveLog("Cancelled", emptyMap()); finish() } }
         BackHandler(enabled = !naming && !helping && !asking, onBack = cancel)
 
         ScanControls(
@@ -237,7 +290,7 @@ class ScanActivity : ComponentActivity() {
             onDismissRequest = { asking = false },
             title = { Text("Throw away this scan?") },
             text = { Text("What has been scanned so far is not kept.") },
-            confirmButton = { TextButton(onClick = { asking = false; finish() }) { Text("Throw away") } },
+            confirmButton = { TextButton(onClick = { asking = false; saveLog("Cancelled (thrown away)", emptyMap()); finish() }) { Text("Throw away") } },
             dismissButton = { TextButton(onClick = { asking = false }) { Text("Keep scanning") } },
         )
     }
