@@ -1,0 +1,328 @@
+<title>AR Measure Redesign</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Roboto:wght@400;500;700&display=swap">
+<style>
+/* Layout: one column of Before / After pairs; each pair sits side by side when there is room (the Fold open), stacked on
+   a folded phone. The After screens are drawn at 320 px, a 393 dp phone at 0.81. */
+:root {
+  /* App tokens (light): a cool neutral ground, tape-blade yellow for the main action, green only for measured. */
+  --paper: #F2F4F3;
+  --surface: #FFFFFF;
+  --ink: #15191B;
+  --muted: #4B5358;
+  --line: #D8DDDF;
+  --blade: #F6C324;
+  --blade-ink: #141414;
+  --done: #1D7A46;
+  --next-tint: #FFF4D1;
+  --danger: #B3261E;
+  /* Page tokens */
+  --page: #E9ECEB;
+  --page-ink: #15191B;
+  --page-muted: #4B5358;
+  --frame: #0F1213;
+  --display: "Barlow Semi Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+  --body: Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #111416; --surface: #1B1F22; --ink: #EEF1F2; --muted: #B3BCC1; --line: #2D3337;
+    --blade: #F6C324; --blade-ink: #141414; --done: #4CC38A; --next-tint: #2B2611; --danger: #FF8A80;
+    --page: #0B0D0E; --page-ink: #EEF1F2; --page-muted: #A9B2B7; --frame: #000;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #111416; --surface: #1B1F22; --ink: #EEF1F2; --muted: #B3BCC1; --line: #2D3337;
+  --blade: #F6C324; --blade-ink: #141414; --done: #4CC38A; --next-tint: #2B2611; --danger: #FF8A80;
+  --page: #0B0D0E; --page-ink: #EEF1F2; --page-muted: #A9B2B7; --frame: #000;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--page); color: var(--page-ink); font-family: var(--body); font-size: 16px; line-height: 1.5; }
+.wrap { max-width: 760px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font-family: var(--display); font-weight: 700; font-size: 40px; line-height: 1.05; margin: 0 0 10px; text-wrap: balance; }
+.lede { color: var(--page-muted); max-width: 62ch; margin: 0 0 8px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0 0; padding: 0; list-style: none; color: var(--page-muted); font-size: 15px; }
+.legend li { display: flex; align-items: center; gap: 8px; }
+.sw { width: 18px; height: 18px; border-radius: 5px; flex: none; }
+section.pair { margin-top: 44px; }
+h2 { font-family: var(--display); font-weight: 600; font-size: 28px; margin: 0 0 6px; }
+.changes { margin: 0 0 18px; padding-left: 20px; color: var(--page-muted); max-width: 66ch; }
+.changes li { margin: 2px 0; }
+.row { display: grid; grid-template-columns: 1fr; gap: 22px; justify-items: center; }
+@media (min-width: 680px) { .row { grid-template-columns: 1fr 1fr; align-items: start; } }
+figure { margin: 0; display: grid; gap: 8px; justify-items: center; }
+figcaption { font-weight: 700; font-size: 15px; letter-spacing: .02em; color: var(--page-muted); }
+.shot { width: 320px; max-width: 100%; border-radius: 26px; border: 6px solid var(--frame); display: block; }
+.shot.dark { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .shot.light { display: none; } :root:not([data-theme="light"]) .shot.dark { display: block; } }
+:root[data-theme="dark"] .shot.light { display: none; }
+:root[data-theme="dark"] .shot.dark { display: block; }
+
+/* The After phone */
+.phone { width: 320px; max-width: 100%; height: 694px; border-radius: 26px; border: 6px solid var(--frame); background: var(--paper); color: var(--ink); overflow: hidden; display: flex; flex-direction: column; position: relative; font-size: 16px; }
+.status { height: 22px; flex: none; }
+.bar { display: flex; align-items: center; gap: 4px; padding: 0 6px 0 14px; min-height: 56px; flex: none; }
+.bar.back { padding-left: 2px; }
+.bar h3 { flex: 1; min-width: 0; margin: 0; font-family: var(--display); font-weight: 700; font-size: 25px; line-height: 1.1; }
+.bar h3.long { font-size: 20px; }
+.ib { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; flex: none; color: var(--ink); }
+.ib svg { width: 24px; height: 24px; }
+.tb { min-height: 48px; padding: 0 12px; display: grid; place-items: center; font-weight: 700; color: var(--ink); }
+.scroll { flex: 1; overflow: hidden; padding: 0 14px; display: flex; flex-direction: column; gap: 10px; }
+.foot { flex: none; display: flex; gap: 10px; padding: 10px 14px 14px; background: var(--surface); border-top: 1px solid var(--line); }
+.btn { min-height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; font-size: 17px; padding: 0 14px; flex: 1; }
+.btn svg { width: 22px; height: 22px; }
+.btn.main { background: var(--blade); color: var(--blade-ink); flex: 1.5; }
+.btn.main small { display: block; font-weight: 500; font-size: 13px; line-height: 1.1; }
+.btn.main .two { display: grid; text-align: left; line-height: 1.15; }
+.btn.out { border: 2px solid var(--line); color: var(--ink); background: var(--surface); }
+.list { background: var(--surface); border-radius: 16px; overflow: hidden; }
+.it { display: flex; align-items: center; gap: 12px; padding: 12px; min-height: 64px; border-top: 1px solid var(--line); }
+.it:first-child { border-top: 0; }
+.it .tx { flex: 1; min-width: 0; }
+.it .t { font-weight: 500; font-size: 16px; line-height: 1.25; }
+.it .s { color: var(--muted); font-size: 14px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thumb { width: 56px; height: 56px; border-radius: 12px; background: var(--line) center/cover; flex: none; display: grid; place-items: center; color: var(--muted); }
+.thumb svg { width: 26px; height: 26px; }
+.prog { height: 6px; border-radius: 3px; background: var(--line); margin-top: 6px; overflow: hidden; }
+.prog i { display: block; height: 100%; background: var(--done); }
+.val { font-family: var(--display); font-weight: 600; font-size: 24px; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.val span { font-size: 15px; font-weight: 500; color: var(--muted); margin-left: 2px; }
+.val.tape::after { content: "tape"; display: block; font-family: var(--body); font-size: 12px; color: var(--muted); text-align: right; margin-top: 3px; }
+.st { width: 28px; height: 28px; flex: none; display: grid; place-items: center; }
+.st svg { width: 28px; height: 28px; }
+.it.next { background: var(--next-tint); }
+.tag { font-size: 13px; font-weight: 700; color: var(--ink); background: var(--blade); color: var(--blade-ink); border-radius: 8px; padding: 2px 8px; }
+.head { background: var(--surface); border-radius: 16px; padding: 14px; }
+.head .n { font-family: var(--display); font-size: 30px; font-weight: 700; line-height: 1; }
+.head .n span { font-size: 18px; color: var(--muted); font-weight: 500; }
+.head .prog { height: 10px; border-radius: 5px; margin-top: 10px; }
+.lab { font-size: 14px; font-weight: 700; color: var(--muted); margin: 4px 2px -2px; }
+
+/* The readout: a tape blade under the number. */
+.readout { background: var(--surface); border-radius: 16px; padding: 14px 14px 0; overflow: hidden; }
+.big { font-family: var(--display); font-weight: 700; font-size: 66px; line-height: .95; font-variant-numeric: tabular-nums; }
+.big span { font-size: 26px; font-weight: 600; color: var(--muted); margin-left: 4px; }
+.sub { color: var(--muted); font-size: 15px; margin: 4px 0 12px; }
+.blade { height: 26px; margin: 0 -14px; background:
+  repeating-linear-gradient(90deg, var(--blade-ink) 0 2px, transparent 2px 64px) 0 0 / 100% 14px no-repeat,
+  repeating-linear-gradient(90deg, var(--blade-ink) 0 1.5px, transparent 1.5px 16px) 0 0 / 100% 9px no-repeat,
+  repeating-linear-gradient(90deg, var(--blade-ink) 0 1px, transparent 1px 8px) 0 0 / 100% 5px no-repeat,
+  var(--blade); }
+.ph { border-radius: 14px; height: 170px; background: #333 center/cover; }
+.field { border: 1.5px solid var(--muted); border-radius: 12px; padding: 18px 14px 10px; position: relative; font-size: 16px; min-height: 56px; background: var(--surface); }
+.field label { position: absolute; top: 4px; left: 14px; font-size: 12px; color: var(--muted); }
+.field.empty { color: var(--muted); }
+.help { color: var(--muted); font-size: 14px; margin: -4px 4px 0; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; overflow: hidden; }
+.seg div { min-height: 52px; display: grid; place-items: center; font-weight: 500; }
+.seg .on { background: var(--ink); color: var(--paper); font-weight: 700; }
+.chev { color: var(--muted); }
+.note { color: var(--muted); font-size: 14px; margin: 2px 4px; }
+.menu { position: absolute; right: 10px; top: 70px; width: 210px; background: var(--surface); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.28); padding: 6px 0; z-index: 2; }
+.menu div { min-height: 48px; display: flex; align-items: center; padding: 0 16px; }
+.menu .ver { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); margin-top: 4px; }
+
+/* AR: the camera is always dark. */
+.ar { background: #000 url(ar-bg.jpg) center/cover; color: #fff; }
+.ar .scrim { position: absolute; inset: 0; background: linear-gradient(#000a, transparent 26%, transparent 55%, #000c); }
+.ar .top { position: relative; display: flex; gap: 8px; align-items: center; padding: 6px 10px 0; }
+.pill { background: rgba(0,0,0,.72); border-radius: 24px; min-height: 48px; display: grid; place-items: center; padding: 0 16px; font-weight: 700; color: #fff; }
+.chip { flex: 1; min-width: 0; background: rgba(0,0,0,.72); border-radius: 16px; padding: 7px 12px; }
+.chip b { display: block; font-size: 17px; }
+.chip small { color: #cfd5d8; font-size: 13px; }
+.say { position: relative; margin: 10px 10px 0; background: rgba(0,0,0,.72); border-radius: 12px; padding: 8px 12px; font-size: 16px; }
+.arsvg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.arfoot { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 12px 14px; display: grid; gap: 10px; }
+.arread { justify-self: center; background: var(--blade); color: var(--blade-ink); border-radius: 12px; padding: 4px 18px 0; text-align: center; min-width: 200px; }
+.arread .big { font-size: 50px; }
+.arread .big span { color: #3a3a3a; font-size: 22px; }
+.arread .blade { margin: 2px -18px 0; height: 14px; background:
+  repeating-linear-gradient(90deg, var(--blade-ink) 0 2px, transparent 2px 48px) 0 0 / 100% 12px no-repeat,
+  repeating-linear-gradient(90deg, var(--blade-ink) 0 1px, transparent 1px 12px) 0 0 / 100% 7px no-repeat, var(--blade); }
+.mode { justify-self: center; font-size: 14px; font-weight: 500; background: rgba(0,0,0,.72); border-radius: 14px; padding: 4px 12px; }
+.arrow3 { display: flex; gap: 8px; }
+.arrow3 .btn { min-height: 56px; background: rgba(28,31,34,.92); color: #fff; font-size: 16px; }
+.arrow3 .btn.main { background: var(--blade); color: var(--blade-ink); }
+.closel { min-height: 52px; border: 2px solid #fff; border-radius: 16px; display: grid; place-items: center; font-weight: 700; background: rgba(0,0,0,.45); }
+.decide { margin-top: 48px; padding: 18px; border-radius: 16px; background: var(--surface); color: var(--ink); }
+.decide h2 { margin-bottom: 4px; }
+.decide p { margin: 6px 0; color: var(--muted); }
+</style>
+
+<div class="wrap">
+  <h1>AR Measure redesign</h1>
+  <p class="lede">Before is a real screenshot of today's app. After is the proposed design, drawn to scale. Both follow your phone's light or dark setting. The page uses demo data.</p>
+  <ul class="legend">
+    <li><span class="sw" style="background: var(--blade)"></span>Tape yellow: the main action and the readout</li>
+    <li><span class="sw" style="background: var(--done)"></span>Green: measured</li>
+    <li><span class="sw" style="background: var(--danger)"></span>Red: delete only</li>
+  </ul>
+
+  <!-- HOME -->
+  <section class="pair">
+    <h2>Home</h2>
+    <ul class="changes">
+      <li>New item moves to a fixed bar at the bottom, under your thumb.</li>
+      <li>Each item shows a progress bar for its checklist.</li>
+      <li>The build number moves into the ⋯ menu, with Settings, Trash, Help and Check for updates.</li>
+    </ul>
+    <div class="row">
+      <figure><img class="shot light" src="before/home-light.jpg" alt="Before: Home today, light"><img class="shot dark" src="before/home-dark.jpg" alt="Before: Home today, dark"><figcaption>Before</figcaption></figure>
+      <figure>
+        <div class="phone" role="img" aria-label="After: Home with the menu open">
+          <div class="status"></div>
+          <div class="bar"><h3>AR Measure</h3><div class="ib" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></div></div>
+          <div class="menu"><div>Settings</div><div>Trash</div><div>Help</div><div>Check for updates</div><div class="ver">Build 4 · 1a2b3c4</div></div>
+          <div class="scroll">
+            <div class="list">
+              <div class="it"><div class="thumb" style="background-image:url(photo.jpg)"></div><div class="tx"><div class="t">2019 F-150 driver seat</div><div class="s">3 of 12 measured · 2 photos</div><div class="prog"><i style="width:25%"></i></div></div></div>
+              <div class="it"><div class="thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 7v4M10 7v3M14 7v4M18 7v3"/></svg></div><div class="tx"><div class="t">Shop stool cushion</div><div class="s">Free measuring · none yet</div></div></div>
+            </div>
+          </div>
+          <div class="foot"><div class="btn main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>New item</div></div>
+        </div>
+        <figcaption>After (⋯ menu open)</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ITEM -->
+  <section class="pair">
+    <h2>An item</h2>
+    <ul class="changes">
+      <li>Progress at the top, as a count and a bar.</li>
+      <li>Compact rows with the number big on the right; a green check marks each one measured.</li>
+      <li>The next one to do is highlighted, and Measure next at the bottom goes straight to it. Add photo sits beside it.</li>
+      <li>Save to phone, Share, Rename and Move to Trash live in the ⋯ menu.</li>
+    </ul>
+    <div class="row">
+      <figure><img class="shot light" src="before/item-light.jpg" alt="Before: an item today, light"><img class="shot dark" src="before/item-dark.jpg" alt="Before: an item today, dark"><figcaption>Before</figcaption></figure>
+      <figure>
+        <div class="phone" role="img" aria-label="After: an item's checklist">
+          <div class="status"></div>
+          <div class="bar back"><div class="ib" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 5l-7 7 7 7"/></svg></div><h3 class="long">2019 F-150 driver seat</h3><div class="ib" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></div></div>
+          <div class="scroll">
+            <div class="head"><div class="n">3 <span>of 12 measured</span></div><div class="prog"><i style="width:25%"></i></div></div>
+            <div class="lab">Car seat checklist</div>
+            <div class="list">
+              <div class="it"><div class="st"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="13" fill="var(--done)"/><path d="M8 14.5l4 4 8-9" fill="none" stroke="#fff" stroke-width="2.6"/></svg></div><div class="tx"><div class="t">Back height</div><div class="s">Line · photo</div></div><div class="val">24¼<span>in</span></div></div>
+              <div class="it"><div class="st"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="13" fill="var(--done)"/><path d="M8 14.5l4 4 8-9" fill="none" stroke="#fff" stroke-width="2.6"/></svg></div><div class="tx"><div class="t">Back width, top</div><div class="s">Line</div></div><div class="val tape">19¾<span>in</span></div></div>
+              <div class="it"><div class="st"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="13" fill="var(--done)"/><path d="M8 14.5l4 4 8-9" fill="none" stroke="#fff" stroke-width="2.6"/></svg></div><div class="tx"><div class="t">Back width, bottom</div><div class="s">Line</div></div><div class="val">21<span>in</span></div></div>
+              <div class="it next"><div class="st"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="11.5" fill="none" stroke="var(--ink)" stroke-width="3"/></svg></div><div class="tx"><div class="t">Back thickness</div><div class="s">Front face of the back to its rear</div></div><span class="tag">Next</span></div>
+              <div class="it"><div class="st"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="12" fill="none" stroke="var(--line)" stroke-width="2.5"/></svg></div><div class="tx"><div class="t">Back, over the top</div><div class="s">Trace · seam, up, over, down</div></div></div>
+              <div class="it"><div class="st"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="12" fill="none" stroke="var(--line)" stroke-width="2.5"/></svg></div><div class="tx"><div class="t">Cushion width</div><div class="s">Line · bolster to bolster</div></div></div>
+            </div>
+          </div>
+          <div class="foot"><div class="btn out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Photo</div><div class="btn main"><div class="two">Measure next<small>Back thickness</small></div></div></div>
+        </div>
+        <figcaption>After</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- MEASUREMENT -->
+  <section class="pair">
+    <h2>A measurement</h2>
+    <ul class="changes">
+      <li>The number comes first, big, on a strip of tape.</li>
+      <li>The photo is shorter, so the name and tape reading fit without scrolling.</li>
+      <li>Save is at the bottom. Retake in AR and Delete move to the ⋯ menu.</li>
+    </ul>
+    <div class="row">
+      <figure><img class="shot light" src="before/measurement-light.jpg" alt="Before: a measurement today, light"><img class="shot dark" src="before/measurement-dark.jpg" alt="Before: a measurement today, dark"><figcaption>Before</figcaption></figure>
+      <figure>
+        <div class="phone" role="img" aria-label="After: a measurement">
+          <div class="status"></div>
+          <div class="bar back"><div class="ib" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 5l-7 7 7 7"/></svg></div><h3>Back height</h3><div class="ib" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></div></div>
+          <div class="scroll">
+            <div class="readout"><div class="big">24¼<span>in</span></div><div class="sub">61.6 cm · straight line · read in AR</div><div class="blade"></div></div>
+            <div class="ph" style="background-image:url(photo.jpg)"></div>
+            <div class="field"><label>Name</label>Back height</div>
+            <div class="field empty"><label>Tape reading, inches (optional)</label>24 1/4</div>
+            <p class="help">Type a tape reading and it replaces the AR number.</p>
+          </div>
+          <div class="foot"><div class="btn main">Save</div></div>
+        </div>
+        <figcaption>After</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- AR -->
+  <section class="pair">
+    <h2>Measuring in AR</h2>
+    <ul class="changes">
+      <li>The live length sits on a strip of tape: black on yellow, readable in full sun.</li>
+      <li>Line or Trace is picked before the first tap. After that it shows as a label ("Trace · 6 points") instead of a greyed-out switch you can't read.</li>
+      <li>Bottom buttons grow to glove size. Photo + Save stays the one yellow button.</li>
+      <li>Shorter instruction lines.</li>
+    </ul>
+    <div class="row">
+      <figure><img class="shot" src="before/ar.jpg" alt="Before: the AR screen today"><figcaption>Before</figcaption></figure>
+      <figure>
+        <div class="phone ar" role="img" aria-label="After: the AR screen while tracing">
+          <div class="scrim"></div>
+          <svg class="arsvg" viewBox="0 0 320 694" aria-hidden="true">
+            <polyline points="160,300 222,292 250,360 238,450 166,474 126,390" fill="none" stroke="#3DDC84" stroke-width="3.5"/>
+            <line x1="126" y1="390" x2="160" y2="300" stroke="#3DDC84" stroke-width="3" stroke-dasharray="8 6"/>
+            <g fill="#3DDC84" stroke="#fff" stroke-width="2"><circle cx="222" cy="292" r="6"/><circle cx="250" cy="360" r="6"/><circle cx="238" cy="450" r="6"/><circle cx="166" cy="474" r="6"/><circle cx="126" cy="390" r="6"/></g>
+            <circle cx="160" cy="300" r="16" fill="rgba(61,220,132,.3)" stroke="#3DDC84" stroke-width="3"/><circle cx="160" cy="300" r="6" fill="#3DDC84" stroke="#fff" stroke-width="2"/>
+            <rect x="112" y="250" width="96" height="30" rx="15" fill="rgba(0,0,0,.8)"/><text x="160" y="270" fill="#fff" font-family="Roboto, sans-serif" font-size="14" font-weight="700" text-anchor="middle">Tap to close</text>
+            <circle cx="160" cy="347" r="18" fill="none" stroke="#3DDC84" stroke-width="3"/>
+          </svg>
+          <div class="status"></div>
+          <div class="top"><div class="pill">Done</div><div class="chip"><b>Door outline ▾</b><small>Trace all the way round</small></div><div class="pill" style="width:48px;padding:0">?</div></div>
+          <div class="say">Back at the start. Tap to close the loop.</div>
+          <div class="arfoot">
+            <div class="arread"><div class="big">49¼<span>in</span></div><div class="blade"></div></div>
+            <div class="mode">Trace · 6 points</div>
+            <div class="closel">Close loop</div>
+            <div class="arrow3"><div class="btn">Undo</div><div class="btn">Save</div><div class="btn main">Photo + Save</div></div>
+          </div>
+        </div>
+        <figcaption>After</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="pair">
+    <h2>Settings</h2>
+    <ul class="changes">
+      <li>Settings keeps only what you set: units and checklists.</li>
+      <li>Trash, Help, updates and the build number move to the ⋯ menu (shown open on Home above).</li>
+      <li>Checklists are plain rows; tapping one opens its list, and each measurement on it opens full screen to edit.</li>
+    </ul>
+    <div class="row">
+      <figure><img class="shot light" src="before/settings-light.jpg" alt="Before: Settings today, light"><img class="shot dark" src="before/settings-dark.jpg" alt="Before: Settings today, dark"><figcaption>Before</figcaption></figure>
+      <figure>
+        <div class="phone" role="img" aria-label="After: Settings">
+          <div class="status"></div>
+          <div class="bar back"><div class="ib" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 5l-7 7 7 7"/></svg></div><h3>Settings</h3></div>
+          <div class="scroll">
+            <div class="lab">Units</div>
+            <div class="seg"><div class="on">Inches, to the ¼</div><div>Centimeters</div></div>
+            <div class="lab">Checklists</div>
+            <div class="list">
+              <div class="it"><div class="tx"><div class="t">Car seat</div><div class="s">12 measurements</div></div><span class="chev" aria-hidden="true">›</span></div>
+              <div class="it"><div class="tx"><div class="t">Box or object (W × D × H)</div><div class="s">3 measurements</div></div><span class="chev" aria-hidden="true">›</span></div>
+              <div class="it"><div class="tx"><div class="t" style="font-weight:700">+ New checklist</div></div></div>
+            </div>
+            <p class="note">The measurements an item needs, in order. Measuring in AR walks the list.</p>
+          </div>
+        </div>
+        <figcaption>After</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <div class="decide">
+    <h2>What happens next</h2>
+    <p>Approve in the chat, or say what to change. Once approved, every screen gets this look, including the ones not shown here (new item, checklist editor, Trash, Help). It goes to your phone when you say ship.</p>
+  </div>
+</div>
