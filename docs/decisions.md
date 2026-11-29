@@ -25,3 +25,7 @@ Bryan's answers, newest last. A later answer names what it replaces.
 | Nov 29, 2026 | Live depth scan: what for | All four: measure along the surface (two taps, the line follows the shape), measure later on the saved scan (a 3D viewer), send the 3D model (in Save to phone / Share), see what's covered while scanning |
 | Nov 29, 2026 | Scan detail | "As fine as the phone can" |
 | Nov 29, 2026 | His phone | "Z fold 8 ultra" |
+| Nov 29, 2026 | Scans per item | "Several scans per item" (seat back, cushion, headrest each its own) |
+| Nov 29, 2026 | Where to measure along the surface | "On the 3D model": turn it, tap two points, the line follows the surface; saved with the item's measurements |
+| Nov 29, 2026 | 3D file in Save to phone / Share | "Both": OBJ and GLB |
+| Nov 29, 2026 | Scan colors | "Keep colors" |
