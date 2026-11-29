@@ -30,9 +30,11 @@ data class Measurement(
     val closed: Boolean = false,
     /** A trace measured along its smoothed curve (Bryan, Nov 29: on for new traces; switched on the measurement). */
     val smooth: Boolean = false,
+    /** Taken on a scan (its id): along the surface (a PATH of the surface line) or straight (a LINE). */
+    val scanId: String? = null,
 ) {
-    /** Can be smoothed: a trace of 3 points or more. */
-    val smoothable: Boolean get() = kind == Kind.PATH && points.size >= 3
+    /** Can be smoothed: a trace of 3 points or more tapped in AR (a line along a scan's surface is already exact). */
+    val smoothable: Boolean get() = kind == Kind.PATH && points.size >= 3 && scanId == null
     /** AR's reading along the smoothed curve, or null when it can't be smoothed. */
     val smoothMeters: Double? get() = if (smoothable) smoothLength(points, closed) else null
     /** AR's reading as straight pieces between the taps (as saved). */
@@ -40,6 +42,19 @@ data class Measurement(
     /** The number that counts: the tape's, else AR's (smoothed when switched on). */
     val meters: Double? get() = tapeMeters ?: if (smooth && smoothable) smoothMeters else arMeters
 }
+
+/** A 3D scan of (part of) an item (Bryan, Nov 29: "Several scans per item"): its model is a GLB file in the item's folder. */
+data class Scan(
+    val id: String,
+    val name: String,
+    /** The model's file name in the item's folder (.glb). */
+    val file: String,
+    val vertices: Int,
+    val triangles: Int,
+    val createdAt: Long,
+    /** Set when deleted: hidden, kept, restorable. */
+    val deletedAt: Long? = null,
+)
 
 data class Item(
     val id: String,
@@ -56,7 +71,10 @@ data class Item(
     val deletedPhotos: List<String> = emptyList(),
     /** Set when the item is in Trash. */
     val deletedAt: Long? = null,
+    val scans: List<Scan> = emptyList(),
 ) {
+    val liveScans: List<Scan> get() = scans.filter { it.deletedAt == null }
+    val deletedScans: List<Scan> get() = scans.filter { it.deletedAt != null }
     /** The measurements not deleted. */
     val live: List<Measurement> get() = measurements.filter { it.deletedAt == null }
     val deletedMeasurements: List<Measurement> get() = measurements.filter { it.deletedAt != null }
@@ -75,7 +93,28 @@ object ItemJson {
         put("photos", JSONArray().apply { i.photos.forEach { put(it) } })
         put("deletedPhotos", JSONArray().apply { i.deletedPhotos.forEach { put(it) } })
         put("deletedAt", i.deletedAt ?: JSONObject.NULL)
+        put("scans", JSONArray().apply { i.scans.forEach { put(toJson(it)) } })
     }
+
+    fun toJson(s: Scan): JSONObject = JSONObject().apply {
+        put("id", s.id)
+        put("name", s.name)
+        put("file", s.file)
+        put("vertices", s.vertices)
+        put("triangles", s.triangles)
+        put("createdAt", s.createdAt)
+        put("deletedAt", s.deletedAt ?: JSONObject.NULL)
+    }
+
+    fun scan(o: JSONObject) = Scan(
+        id = o.getString("id"),
+        name = o.optString("name", "Scan"),
+        file = o.getString("file"),
+        vertices = o.optInt("vertices"),
+        triangles = o.optInt("triangles"),
+        createdAt = o.optLong("createdAt"),
+        deletedAt = o.optLongOrNull("deletedAt"),
+    )
 
     fun toJson(m: Measurement): JSONObject = JSONObject().apply {
         put("id", m.id)
@@ -86,6 +125,7 @@ object ItemJson {
         put("points", JSONArray().apply { m.points.forEach { p -> put(JSONArray().put(p.x).put(p.y).put(p.z)) } })
         put("closed", m.closed)
         put("smooth", m.smooth)
+        put("scanId", m.scanId ?: JSONObject.NULL)
         put("photo", m.photo ?: JSONObject.NULL)
         put("createdAt", m.createdAt)
         put("deletedAt", m.deletedAt ?: JSONObject.NULL)
@@ -102,6 +142,7 @@ object ItemJson {
         photos = o.optJSONArray("photos")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty(),
         deletedPhotos = o.optJSONArray("deletedPhotos")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty(),
         deletedAt = o.optLongOrNull("deletedAt"),
+        scans = o.optJSONArray("scans")?.let { a -> (0 until a.length()).map { scan(a.getJSONObject(it)) } }.orEmpty(),
     )
 
     fun measurement(o: JSONObject): Measurement = Measurement(
@@ -115,6 +156,7 @@ object ItemJson {
         }.orEmpty(),
         closed = o.optBoolean("closed", false),
         smooth = o.optBoolean("smooth", false),
+        scanId = o.optStr("scanId"),
         photo = o.optStr("photo"),
         createdAt = o.optLong("createdAt"),
         deletedAt = o.optLongOrNull("deletedAt"),

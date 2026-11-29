@@ -55,6 +55,25 @@ class DataTest {
         assertEquals(0.4, line.meters!!, 0.0) // a line is never smoothed
     }
 
+    // Bryan, Nov 29: several scans per item, measurements taken on a scan.
+    @Test fun scansAndScanMeasurementsRoundTrip() {
+        val item = Item(
+            id = "s", name = "Seat", template = null, createdAt = 1, updatedAt = 2,
+            scans = listOf(
+                com.bpclare.armeasure.data.Scan("a", "Seat back", "s-a.glb", 120_000, 236_000, 3),
+                com.bpclare.armeasure.data.Scan("b", "Cushion", "s-b.glb", 90_000, 170_000, 4, deletedAt = 9),
+            ),
+            measurements = listOf(Measurement("m", "Back, over the top", Kind.PATH, 0.8, points = List(5) { V3(it * 0.1, 0.0, 0.0) }, scanId = "a", createdAt = 5)),
+        )
+        val back = ItemJson.item(JSONObject(ItemJson.toJson(item).toString()))
+        assertEquals(item, back)
+        assertEquals(listOf("a"), back.liveScans.map { it.id })
+        assertEquals(listOf("b"), back.deletedScans.map { it.id })
+        // A line along a scan's surface is never smoothed again.
+        assertTrue(!back.measurements[0].smoothable)
+        assertEquals(0.8, back.measurements[0].meters!!, 0.0)
+    }
+
     @Test fun oldOrPartialJsonStillReads() {
         val back = ItemJson.item(JSONObject("""{"id":"x","measurements":[{"id":"m","kind":"WEIRD","arMeters":null}]}"""))
         assertEquals("Item", back.name)
