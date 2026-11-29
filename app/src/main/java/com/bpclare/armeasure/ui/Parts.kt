@@ -146,9 +146,9 @@ fun SecondButton(text: String, modifier: Modifier = Modifier, enabled: Boolean =
     val l = looks()
     OutlinedButton(
         onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = 56.dp), shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(2.dp, l.line),
+        border = BorderStroke(2.dp, l.line), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = l.surface, contentColor = color ?: l.ink),
-    ) { Text(text, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1) }
+    ) { Text(text, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, softWrap = false) }
 }
 
 /** A short label over a group ("Car seat checklist"). */

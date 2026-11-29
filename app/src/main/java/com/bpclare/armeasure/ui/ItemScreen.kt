@@ -142,28 +142,6 @@ fun ItemScreen(env: Env, id: String) {
     ) { pad ->
         Centered {
             LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (item.liveScans.isNotEmpty()) {
-                    item { SectionLabel("Scans") }
-                    item {
-                        val fmt = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)
-                        ListCard(rows = item.liveScans.map<com.bpclare.armeasure.data.Scan, @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit> { sc ->
-                            {
-                                ListRow({ env.nav.push("scan:$id:${sc.id}") }) {
-                                    androidx.compose.foundation.layout.Box(
-                                        Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(l.muted),
-                                        contentAlignment = Alignment.Center,
-                                    ) { Text("3D", color = l.paper, fontWeight = FontWeight.Bold) }
-                                    Column(Modifier.weight(1f)) {
-                                        Text(sc.name, fontWeight = FontWeight.Medium, fontSize = 16.sp)
-                                        val n = item.live.count { it.scanId == sc.id }
-                                        Text("${fmt.format(java.util.Date(sc.createdAt))} · " + if (n == 0) "none measured yet" else "$n measured on it", color = l.muted, fontSize = 14.sp)
-                                    }
-                                    Text("›", color = l.muted, fontSize = 26.sp)
-                                }
-                            }
-                        })
-                    }
-                }
                 if (checklist != null && checklist.steps.isNotEmpty()) {
                     val done = checklist.steps.count { Checklists.measured(item, it) != null }
                     item {
@@ -175,6 +153,7 @@ fun ItemScreen(env: Env, id: String) {
                             Progress(done.toFloat() / checklist.steps.size, height = 10.dp, modifier = Modifier.padding(top = 10.dp))
                         }
                     }
+                    scansSection(env, item) { env.nav.push("scan:$id:$it") }
                     item { SectionLabel("${checklist.name} checklist") }
                     item {
                         ListCard(rows = checklist.steps.map { step ->
@@ -187,6 +166,7 @@ fun ItemScreen(env: Env, id: String) {
                         })
                     }
                 }
+                if (checklist == null || checklist.steps.isEmpty()) scansSection(env, item) { env.nav.push("scan:$id:$it") }
                 val others = item.live.filter { !Checklists.isStep(checklist, it.name) }
                 if (others.isNotEmpty()) {
                     item { SectionLabel(if (checklist != null) "Other measurements" else "Measurements") }
@@ -238,6 +218,32 @@ fun ItemScreen(env: Env, id: String) {
                 }
             }
         }
+    }
+}
+
+/** The item's scans (Bryan, Nov 29: several per item): one row each, tap to open it. */
+private fun androidx.compose.foundation.lazy.LazyListScope.scansSection(env: Env, item: com.bpclare.armeasure.data.Item, open: (String) -> Unit) {
+    if (item.liveScans.isEmpty()) return
+    item { SectionLabel("Scans") }
+    item {
+        val l = looks()
+        val fmt = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)
+        ListCard(rows = item.liveScans.map<com.bpclare.armeasure.data.Scan, @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit> { sc ->
+            {
+                ListRow({ open(sc.id) }) {
+                    androidx.compose.foundation.layout.Box(
+                        Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(l.muted),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("3D", color = l.paper, fontWeight = FontWeight.Bold) }
+                    Column(Modifier.weight(1f)) {
+                        Text(sc.name, fontWeight = FontWeight.Medium, fontSize = 16.sp)
+                        val n = item.live.count { it.scanId == sc.id }
+                        Text("${fmt.format(java.util.Date(sc.createdAt))} · " + if (n == 0) "none measured yet" else "$n measured on it", color = l.muted, fontSize = 14.sp)
+                    }
+                    Text("›", color = l.muted, fontSize = 26.sp)
+                }
+            }
+        })
     }
 }
 

@@ -41,10 +41,20 @@ green only for measured, red only for delete, numbers in a condensed tape-print 
 Review and mockups: `docs/design/`. Real screenshots of every screen: `./gradlew testDebugUnitTest -Pscreenshots
 --tests '*ScreenshotTour*'` (into `app/build/screenshots`).
 
+## Scanning (Nov 29, 2026)
+
+- **Scan** on an item: sweep the phone round the seat; green dots show what is covered; Pause, Finish scan. The
+  phone's raw depth and camera colors are fused into a 5 mm volume (`scan/Tsdf.kt`) and turned into a colored mesh
+  (`scan/SurfaceNets.kt`), saved as a GLB in the item's folder. An item can hold several scans.
+- On a scan: one finger turns the model, two zoom and move it. Tap two points: **Along the surface** follows the
+  shape (`scan/SurfacePath.kt`: shortest route on the mesh, then pulled tight), **Straight** is the direct line;
+  **Save measurement** adds it to the item. ⋯: Rename, Save 3D files (OBJ and GLB), Share, Delete scan.
+- The phone (Fold 8 Ultra) has no depth sensor: depth comes from motion, best 1 to 3 feet away in good light.
+
 ## Storage
 
 Items live in the app's own files (`files/items/<id>/item.json` and its photos). No server, no account. **Save to
-phone** and **Share** (the item's ⋯ menu) write `summary.txt`, `measurements.csv`, `item.json` and the photos, to
+phone** and **Share** (the item's ⋯ menu) write `summary.txt`, `measurements.csv`, `item.json`, the photos and each scan as GLB and OBJ, to
 `Downloads/AR Measure/` or the share sheet. Uninstalling the app deletes its items, so export what you want to keep.
 
 ## Install and updates

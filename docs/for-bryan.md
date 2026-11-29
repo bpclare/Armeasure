@@ -4,6 +4,8 @@ Open items first. Tick them off here (or tell Claude and it will).
 
 ## Open
 
+- After the next update: on an item tap Scan, sweep round a seat slowly 1 to 3 feet away until it is mostly green,
+  tap Finish scan, then tap two points on the model and compare Along the surface with a tape laid over the seat.
 1. Install build 4: open AR Measure, tap Install on "Update ready", confirm. The last line of Home's ⋯ menu should
    say "Build 4 · 8ec662c".
 2. Try AR Measure on a real seat with a tape measure alongside: measure each checklist item in AR, then type the tape

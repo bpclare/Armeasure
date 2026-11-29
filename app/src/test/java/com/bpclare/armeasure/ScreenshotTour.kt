@@ -93,6 +93,11 @@ class ScreenshotTour {
                 ),
             )
         }
+        val panel = com.bpclare.armeasure.scan.Mesh(floatArrayOf(0f, 0f, 0f, 0.5f, 0f, 0f, 0f, 0.5f, 0f), ByteArray(9) { 0x60 }, intArrayOf(0, 1, 2))
+        store.file(seat.id, "s-demo.glb").outputStream().use { com.bpclare.armeasure.scan.MeshFiles.writeGlb(panel, it) }
+        store.update(seat.id, now = 1_764_400_000_000) {
+            it.copy(scans = listOf(com.bpclare.armeasure.data.Scan("sd", "Seat back", "s-demo.glb", 3, 1, 1_764_400_000_000), com.bpclare.armeasure.data.Scan("sc", "Cushion", "s-demo.glb", 3, 1, 1_764_400_000_000)))
+        }
         store.create("Shop stool cushion (demo)", null, now = 1_764_100_000_000)
     }
 
@@ -189,6 +194,28 @@ class ArScreenshotTour {
         Snap(true, null, true, true, 0.8, Kind.PATH, false, true, pts(6), screen(540f to 900f, 760f to 880f, 860f to 1100f, 820f to 1400f, 560f to 1480f, 420f to 1200f), 1.2, 0.05, w, h),
         MeasureUi("Door outline", Kind.PATH, hint = "Trace all the way round"),
     )
+
+    @Test fun scanning() {
+        assumeTrue("screenshots only with -Pscreenshots", OUT != null)
+        val bytes = resource("plain.jpg")
+        val photo = BitmapFactory.decodeByteArray(bytes, 0, bytes.size).asImageBitmap()
+        // A patch of "already scanned" points straight ahead of a camera at the origin looking down -Z.
+        val pts = ArrayList<Float>()
+        for (i in -15..15) for (j in -20..12) { pts += i * 0.01f; pts += j * 0.01f; pts += -0.6f }
+        val view = FloatArray(16).also { android.opengl.Matrix.setIdentityM(it, 0) }
+        val proj = FloatArray(16).also { android.opengl.Matrix.perspectiveM(it, 0, 60f, 1081f / 2343f, 0.05f, 20f) }
+        val snap = com.bpclare.armeasure.scan.ScanSnap(true, null, view, proj, 1081, 2343, pts.toFloatArray(), 4200, 0.55, false)
+        compose.setContent {
+            AppTheme(dark = true) {
+                Box(Modifier.fillMaxSize()) {
+                    Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    com.bpclare.armeasure.scan.ScanControls(snap, com.bpclare.armeasure.scan.ScanUi("Seat back", 1), 2.75f, {}, {}, {}, {}, {})
+                }
+            }
+        }
+        compose.waitForIdle()
+        save(windowShot(compose.activity), "ar-03-scanning")
+    }
 
     @Test fun line() = ar(
         "ar-02-line",

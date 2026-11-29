@@ -41,10 +41,17 @@ photos). Started from Contrain's AR window measure (bpclare/Contrain `web/photos
   MainButton, SecondButton, Readout, TapeBlade, StatusDot, ListCard). Build screens from those; yellow is only for the
   main action and the readout, green only for measured. New or changed screens need a Before / After mockup first:
   the ScreenshotTour test makes the Before pictures.
+- Scans: `scan/` (Tsdf fusion, SurfaceNets mesh, MeshFiles GLB/OBJ, SurfacePath, Picking, MeshView renderer and
+  orbit camera, ScanActivity and its controls); the viewer is `ui/ScanScreen.kt`. A scan's model is stored as GLB in
+  the item's folder; scan measurements carry `scanId` and are never smoothed. Fusion was only tested on synthetic,
+  noise-free depth: real ARCore depth on Bryan's phone is the open question.
 - Checklists live in `files/checklists.json` (seeded from `Checklists.DEFAULTS` the first time). Items refer to one by
   id; steps match measurements by name.
 
 ## Current work
+
+Nov 29, 2026: live depth scan shipped (see docs/progress/scan-2026-11-29.md). Waiting on Bryan's first scan of a seat.
+
 
 Build 3 (Nov 18, 2026): the app brought in line with the global rules, editable checklists, the Fold. Waiting on
 Bryan's first real test on a seat.
