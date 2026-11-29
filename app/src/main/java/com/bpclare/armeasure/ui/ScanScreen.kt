@@ -114,13 +114,19 @@ fun ScanScreen(env: Env, itemId: String, scanId: String) {
         val (o, d) = c.ray(at.x, at.y, size.width, size.height)
         scope.launch {
             val hit = withContext(Dispatchers.Default) { Picking.ray(m, o, d) } ?: return@launch
-            val next = if (hits.size >= 2) listOf(hit) else hits + hit
-            hits = next
+            hits = if (hits.size >= 2) listOf(hit) else hits + hit
             path = null
-            if (next.size == 2) {
-                val idx = index ?: return@launch
-                path = withContext(Dispatchers.Default) { SurfacePath.between(idx, next[0], next[1]) }
-            }
+        }
+    }
+
+    // The line along the surface, worked out once both taps are in and the model's surface index is ready, in
+    // whichever order they arrive (a big scan's index takes a few seconds; a tap must never wait on it forever).
+    LaunchedEffect(hits, index) {
+        val idx = index ?: return@LaunchedEffect
+        if (hits.size == 2 && path == null) {
+            val (a, b) = hits
+            val p = withContext(Dispatchers.Default) { SurfacePath.between(idx, a, b) }
+            if (hits.size == 2 && hits[0] == a && hits[1] == b) path = p
         }
     }
 
@@ -263,7 +269,14 @@ fun ScanScreen(env: Env, itemId: String, scanId: String) {
                     Readout(shown, env.unit, other)
                 } else {
                     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(l.surface).padding(16.dp)) {
-                        Muted(if (hits.size == 2) "Working out the line along the surface…" else if (hits.size == 1) "Tap the second point." else "Tap two points on the model. One finger turns it, two fingers zoom and move it.")
+                        Muted(
+                            when {
+                                mesh == null -> "Loading the scan…"
+                                hits.size == 2 -> "Working out the line along the surface…"
+                                hits.size == 1 -> "Tap the second point."
+                                else -> "Tap two points on the model. One finger turns it, two fingers zoom and move it."
+                            },
+                        )
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(14.dp)).background(l.surface)) {

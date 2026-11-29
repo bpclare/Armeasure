@@ -37,9 +37,8 @@ class ScanScreenTest {
     private lateinit var store: Store
     private lateinit var itemId: String
 
-    /** A 60 x 60 cm panel facing +Z (toward the viewer), 20 x 20 squares. */
-    private fun panel(): Mesh {
-        val n = 20
+    /** A 60 x 60 cm panel facing +Z (toward the viewer), n x n squares. */
+    private fun panel(n: Int = 20): Mesh {
         val pos = FloatArray((n + 1) * (n + 1) * 3)
         val col = ByteArray(pos.size) { 0x60 }
         for (j in 0..n) for (i in 0..n) {
@@ -86,7 +85,8 @@ class ScanScreenTest {
         compose.onRoot().performTouchInput { click(Offset(width * 0.35f, height * 0.33f)) }
         compose.waitForIdle()
         compose.onRoot().performTouchInput { click(Offset(width * 0.65f, height * 0.33f)) }
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Along the surface · straight", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        // Taps can land before the model's surface index is ready (a big scan takes seconds): the line must still come.
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("Along the surface · straight", substring = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Save measurement").performClick()
         compose.waitForIdle()
         val m = store.get(itemId)!!.live.single()
@@ -94,6 +94,16 @@ class ScanScreenTest {
         assertTrue(m.meters!! > 0.05)
         // On a flat panel, along the surface equals straight.
         assertEquals(com.bpclare.armeasure.geo.distance(m.points.first(), m.points.last()), m.meters!!, 0.002)
+    }
+
+    // A real scan is large: its surface index takes a while, and taps made before it is ready must still get the line.
+    @Test fun tapsBeforeABigScanIsReadyStillGetTheLine() {
+        val big = panel(260) // about 135,000 triangles
+        store.file(itemId, "s-x.glb").outputStream().use { MeshFiles.writeGlb(big, it, "Seat back") }
+        openScan()
+        compose.onRoot().performTouchInput { click(Offset(width * 0.35f, height * 0.33f)) }
+        compose.onRoot().performTouchInput { click(Offset(width * 0.65f, height * 0.33f)) }
+        compose.waitUntil(30_000) { compose.onAllNodesWithText("Along the surface · straight", substring = true).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun backFromAScanGoesToTheItem() {
