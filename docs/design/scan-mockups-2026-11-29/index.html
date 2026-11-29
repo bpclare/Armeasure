@@ -1,0 +1,290 @@
+<title>AR Measure Scanning</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Roboto:wght@400;500;700&display=swap">
+<style>
+/* Layout: one column of Before / After pairs; each pair sits side by side when there is room (the Fold open), stacked on
+   a folded phone. The After screens are drawn at 320 px, a 393 dp phone at 0.81. */
+:root {
+  /* App tokens (light): a cool neutral ground, tape-blade yellow for the main action, green only for measured. */
+  --paper: #F2F4F3;
+  --surface: #FFFFFF;
+  --ink: #15191B;
+  --muted: #4B5358;
+  --line: #D8DDDF;
+  --blade: #F6C324;
+  --blade-ink: #141414;
+  --done: #1D7A46;
+  --next-tint: #FFF4D1;
+  --danger: #B3261E;
+  /* Page tokens */
+  --page: #E9ECEB;
+  --page-ink: #15191B;
+  --page-muted: #4B5358;
+  --frame: #0F1213;
+  --display: "Barlow Semi Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+  --body: Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #111416; --surface: #1B1F22; --ink: #EEF1F2; --muted: #B3BCC1; --line: #2D3337;
+    --blade: #F6C324; --blade-ink: #141414; --done: #4CC38A; --next-tint: #2B2611; --danger: #FF8A80;
+    --page: #0B0D0E; --page-ink: #EEF1F2; --page-muted: #A9B2B7; --frame: #000;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #111416; --surface: #1B1F22; --ink: #EEF1F2; --muted: #B3BCC1; --line: #2D3337;
+  --blade: #F6C324; --blade-ink: #141414; --done: #4CC38A; --next-tint: #2B2611; --danger: #FF8A80;
+  --page: #0B0D0E; --page-ink: #EEF1F2; --page-muted: #A9B2B7; --frame: #000;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--page); color: var(--page-ink); font-family: var(--body); font-size: 16px; line-height: 1.5; }
+.wrap { max-width: 760px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font-family: var(--display); font-weight: 700; font-size: 40px; line-height: 1.05; margin: 0 0 10px; text-wrap: balance; }
+.lede { color: var(--page-muted); max-width: 62ch; margin: 0 0 8px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0 0; padding: 0; list-style: none; color: var(--page-muted); font-size: 15px; }
+.legend li { display: flex; align-items: center; gap: 8px; }
+.sw { width: 18px; height: 18px; border-radius: 5px; flex: none; }
+section.pair { margin-top: 44px; }
+h2 { font-family: var(--display); font-weight: 600; font-size: 28px; margin: 0 0 6px; }
+.changes { margin: 0 0 18px; padding-left: 20px; color: var(--page-muted); max-width: 66ch; }
+.changes li { margin: 2px 0; }
+.row { display: grid; grid-template-columns: 1fr; gap: 22px; justify-items: center; }
+@media (min-width: 680px) { .row { grid-template-columns: 1fr 1fr; align-items: start; } }
+figure { margin: 0; display: grid; gap: 8px; justify-items: center; }
+figcaption { font-weight: 700; font-size: 15px; letter-spacing: .02em; color: var(--page-muted); }
+.shot { width: 320px; max-width: 100%; border-radius: 26px; border: 6px solid var(--frame); display: block; }
+.shot.dark { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .shot.light { display: none; } :root:not([data-theme="light"]) .shot.dark { display: block; } }
+:root[data-theme="dark"] .shot.light { display: none; }
+:root[data-theme="dark"] .shot.dark { display: block; }
+
+/* The After phone */
+.phone { width: 320px; max-width: 100%; height: 694px; border-radius: 26px; border: 6px solid var(--frame); background: var(--paper); color: var(--ink); overflow: hidden; display: flex; flex-direction: column; position: relative; font-size: 16px; }
+.status { height: 22px; flex: none; }
+.bar { display: flex; align-items: center; gap: 4px; padding: 0 6px 0 14px; min-height: 56px; flex: none; }
+.bar.back { padding-left: 2px; }
+.bar h3 { flex: 1; min-width: 0; margin: 0; font-family: var(--display); font-weight: 700; font-size: 25px; line-height: 1.1; }
+.bar h3.long { font-size: 20px; }
+.ib { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; flex: none; color: var(--ink); }
+.ib svg { width: 24px; height: 24px; }
+.tb { min-height: 48px; padding: 0 12px; display: grid; place-items: center; font-weight: 700; color: var(--ink); }
+.scroll { flex: 1; overflow: hidden; padding: 0 14px; display: flex; flex-direction: column; gap: 10px; }
+.foot { flex: none; display: flex; gap: 10px; padding: 10px 14px 14px; background: var(--surface); border-top: 1px solid var(--line); }
+.btn { min-height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; font-size: 17px; padding: 0 14px; flex: 1; }
+.btn svg { width: 22px; height: 22px; }
+.btn.main { background: var(--blade); color: var(--blade-ink); flex: 1.5; }
+.btn.main small { display: block; font-weight: 500; font-size: 13px; line-height: 1.1; }
+.btn.main .two { display: grid; text-align: left; line-height: 1.15; }
+.btn.out { border: 2px solid var(--line); color: var(--ink); background: var(--surface); }
+.list { background: var(--surface); border-radius: 16px; overflow: hidden; }
+.it { display: flex; align-items: center; gap: 12px; padding: 12px; min-height: 64px; border-top: 1px solid var(--line); }
+.it:first-child { border-top: 0; }
+.it .tx { flex: 1; min-width: 0; }
+.it .t { font-weight: 500; font-size: 16px; line-height: 1.25; }
+.it .s { color: var(--muted); font-size: 14px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thumb { width: 56px; height: 56px; border-radius: 12px; background: var(--line) center/cover; flex: none; display: grid; place-items: center; color: var(--muted); }
+.thumb svg { width: 26px; height: 26px; }
+.prog { height: 6px; border-radius: 3px; background: var(--line); margin-top: 6px; overflow: hidden; }
+.prog i { display: block; height: 100%; background: var(--done); }
+.val { font-family: var(--display); font-weight: 600; font-size: 24px; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.val span { font-size: 15px; font-weight: 500; color: var(--muted); margin-left: 2px; }
+.val.tape::after { content: "tape"; display: block; font-family: var(--body); font-size: 12px; color: var(--muted); text-align: right; margin-top: 3px; }
+.st { width: 28px; height: 28px; flex: none; display: grid; place-items: center; }
+.st svg { width: 28px; height: 28px; }
+.it.next { background: var(--next-tint); }
+.tag { font-size: 13px; font-weight: 700; color: var(--ink); background: var(--blade); color: var(--blade-ink); border-radius: 8px; padding: 2px 8px; }
+.head { background: var(--surface); border-radius: 16px; padding: 14px; }
+.head .n { font-family: var(--display); font-size: 30px; font-weight: 700; line-height: 1; }
+.head .n span { font-size: 18px; color: var(--muted); font-weight: 500; }
+.head .prog { height: 10px; border-radius: 5px; margin-top: 10px; }
+.lab { font-size: 14px; font-weight: 700; color: var(--muted); margin: 4px 2px -2px; }
+
+/* The readout: a tape blade under the number. */
+.readout { background: var(--surface); border-radius: 16px; padding: 14px 14px 0; overflow: hidden; }
+.big { font-family: var(--display); font-weight: 700; font-size: 66px; line-height: .95; font-variant-numeric: tabular-nums; }
+.big span { font-size: 26px; font-weight: 600; color: var(--muted); margin-left: 4px; }
+.sub { color: var(--muted); font-size: 15px; margin: 4px 0 12px; }
+.blade { height: 26px; margin: 0 -14px; background:
+  repeating-linear-gradient(90deg, var(--blade-ink) 0 2px, transparent 2px 64px) 0 0 / 100% 14px no-repeat,
+  repeating-linear-gradient(90deg, var(--blade-ink) 0 1.5px, transparent 1.5px 16px) 0 0 / 100% 9px no-repeat,
+  repeating-linear-gradient(90deg, var(--blade-ink) 0 1px, transparent 1px 8px) 0 0 / 100% 5px no-repeat,
+  var(--blade); }
+.ph { border-radius: 14px; height: 170px; background: #333 center/cover; }
+.field { border: 1.5px solid var(--muted); border-radius: 12px; padding: 18px 14px 10px; position: relative; font-size: 16px; min-height: 56px; background: var(--surface); }
+.field label { position: absolute; top: 4px; left: 14px; font-size: 12px; color: var(--muted); }
+.field.empty { color: var(--muted); }
+.help { color: var(--muted); font-size: 14px; margin: -4px 4px 0; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; overflow: hidden; }
+.seg div { min-height: 52px; display: grid; place-items: center; font-weight: 500; }
+.seg .on { background: var(--ink); color: var(--paper); font-weight: 700; }
+.chev { color: var(--muted); }
+.note { color: var(--muted); font-size: 14px; margin: 2px 4px; }
+.menu { position: absolute; right: 10px; top: 70px; width: 210px; background: var(--surface); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.28); padding: 6px 0; z-index: 2; }
+.menu div { min-height: 48px; display: flex; align-items: center; padding: 0 16px; }
+.menu .ver { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); margin-top: 4px; }
+
+/* AR: the camera is always dark. */
+.ar { background: #000 url(ar-bg.jpg) center/cover; color: #fff; }
+.ar .scrim { position: absolute; inset: 0; background: linear-gradient(#000a, transparent 26%, transparent 55%, #000c); }
+.ar .top { position: relative; display: flex; gap: 8px; align-items: center; padding: 6px 10px 0; }
+.pill { background: rgba(0,0,0,.72); border-radius: 24px; min-height: 48px; display: grid; place-items: center; padding: 0 16px; font-weight: 700; color: #fff; }
+.chip { flex: 1; min-width: 0; background: rgba(0,0,0,.72); border-radius: 16px; padding: 7px 12px; }
+.chip b { display: block; font-size: 17px; }
+.chip small { color: #cfd5d8; font-size: 13px; }
+.say { position: relative; margin: 10px 10px 0; background: rgba(0,0,0,.72); border-radius: 12px; padding: 8px 12px; font-size: 16px; }
+.arsvg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.arfoot { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 12px 14px; display: grid; gap: 10px; }
+.arread { justify-self: center; background: var(--blade); color: var(--blade-ink); border-radius: 12px; padding: 4px 18px 0; text-align: center; min-width: 200px; }
+.arread .big { font-size: 50px; }
+.arread .big span { color: #3a3a3a; font-size: 22px; }
+.arread .blade { margin: 2px -18px 0; height: 14px; background:
+  repeating-linear-gradient(90deg, var(--blade-ink) 0 2px, transparent 2px 48px) 0 0 / 100% 12px no-repeat,
+  repeating-linear-gradient(90deg, var(--blade-ink) 0 1px, transparent 1px 12px) 0 0 / 100% 7px no-repeat, var(--blade); }
+.mode { justify-self: center; font-size: 14px; font-weight: 500; background: rgba(0,0,0,.72); border-radius: 14px; padding: 4px 12px; }
+.arrow3 { display: flex; gap: 8px; }
+.arrow3 .btn { min-height: 56px; background: rgba(28,31,34,.92); color: #fff; font-size: 16px; }
+.arrow3 .btn.main { background: var(--blade); color: var(--blade-ink); }
+.closel { min-height: 52px; border: 2px solid #fff; border-radius: 16px; display: grid; place-items: center; font-weight: 700; background: rgba(0,0,0,.45); }
+.decide { margin-top: 48px; padding: 18px; border-radius: 16px; background: var(--surface); color: var(--ink); }
+.decide h2 { margin-bottom: 4px; }
+.decide p { margin: 6px 0; color: var(--muted); }
+</style>
+
+<style>
+.scan { background: #000 url(cam.jpg) center/cover; color: #fff; }
+.mesh { position: absolute; inset: 0; width: 100%; height: 100%; }
+.chips { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.chipd { background: rgba(0,0,0,.72); border-radius: 14px; padding: 4px 12px; font-size: 14px; font-weight: 500; }
+.viewer { background: radial-gradient(circle at 50% 40%, var(--surface), var(--paper) 70%); }
+.modelbox { flex: 1; position: relative; }
+.modelbox svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rd { margin: 0 14px; background: var(--surface); border-radius: 16px; overflow: hidden; }
+.rd .in { padding: 10px 14px 6px; display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+.rd .big { font-size: 46px; }
+.rd .sub { margin: 0; font-size: 14px; }
+.toggle2 { display: grid; grid-template-columns: 1fr 1fr; margin: 10px 14px 0; border: 1.5px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--surface); }
+.toggle2 div { min-height: 48px; display: grid; place-items: center; font-weight: 500; }
+.toggle2 .on { background: var(--ink); color: var(--paper); font-weight: 700; }
+.foot.three .btn { font-size: 16px; }
+.foot.three .btn.out { flex: .7; padding: 0 6px; }
+.foot.three .btn.main { flex: 1.7; padding: 0 10px; }
+</style>
+<div class="wrap">
+  <h1>Scanning in AR Measure</h1>
+  <p class="lede">Sweep the phone around a seat and AR Measure builds a 3D model in color. Turn the model and tap two points: the line follows the surface, like a tape laid over it. Before is a real screenshot of today's app; After is drawn to scale. Demo data.</p>
+  <ul class="legend">
+    <li><span class="sw" style="background: var(--blade)"></span>Tape yellow: the main action and the readout</li>
+    <li><span class="sw" style="background: #3DDC84"></span>Green over the camera: already scanned</li>
+  </ul>
+
+  <section class="pair">
+    <h2>An item, with its scans</h2>
+    <ul class="changes">
+      <li>A Scan button joins the bottom bar, between Photo and Measure next.</li>
+      <li>Scans get their own list on the item: seat back, cushion, headrest, each its own model. Tap one to open it.</li>
+      <li>Measurements taken on a scan join the checklist like any other, with "on the scan" under the name.</li>
+    </ul>
+    <div class="row">
+      <figure><img class="shot light" src="before/item-light.jpg" alt="Before: an item today, light"><img class="shot dark" src="before/item-dark.jpg" alt="Before: an item today, dark"><figcaption>Before</figcaption></figure>
+      <figure>
+        <div class="phone" role="img" aria-label="After: an item with scans">
+          <div class="status"></div>
+          <div class="bar back"><div class="ib" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 5l-7 7 7 7"/></svg></div><h3 class="long">2019 F-150 driver seat</h3><div class="ib" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></div></div>
+          <div class="scroll">
+            <div class="head"><div class="n">4 <span>of 12 measured</span></div><div class="prog"><i style="width:33%"></i></div></div>
+            <div class="lab">Scans</div>
+            <div class="list">
+              <div class="it"><div class="thumb" style="background: linear-gradient(135deg,#6d7378,#3f4448)"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5 M12 12v9 M12 12L4 7.5"/></svg></div><div class="tx"><div class="t">Seat back</div><div class="s">Nov 29 · 2 measured on it</div></div><span class="chev">›</span></div>
+              <div class="it"><div class="thumb" style="background: linear-gradient(135deg,#6d7378,#3f4448)"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5 M12 12v9 M12 12L4 7.5"/></svg></div><div class="tx"><div class="t">Cushion</div><div class="s">Nov 29 · none yet</div></div><span class="chev">›</span></div>
+            </div>
+            <div class="lab">Car seat checklist</div>
+            <div class="list">
+              <div class="it"><div class="st"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="13" fill="var(--done)"/><path d="M8 14.5l4 4 8-9" fill="none" stroke="#fff" stroke-width="2.6"/></svg></div><div class="tx"><div class="t">Back, over the top</div><div class="s">On the scan · along the surface</div></div><div class="val">31½<span>in</span></div></div>
+              <div class="it"><div class="st"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="13" fill="var(--done)"/><path d="M8 14.5l4 4 8-9" fill="none" stroke="#fff" stroke-width="2.6"/></svg></div><div class="tx"><div class="t">Back height</div><div class="s">Line · photo</div></div><div class="val">24¼<span>in</span></div></div>
+            </div>
+          </div>
+          <div class="foot three"><div class="btn out">Photo</div><div class="btn out">Scan</div><div class="btn main"><div class="two">Measure next<small>Back thickness</small></div></div></div>
+        </div>
+        <figcaption>After</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="pair">
+    <h2>Scanning</h2>
+    <ul class="changes">
+      <li>The camera, with green over everything already scanned, so gaps show at a glance.</li>
+      <li>One instruction line, and a hint when you're too far or moving too fast for fine detail.</li>
+      <li>Pause to step around something; Finish builds the model. Back or Cancel asks before throwing a scan away.</li>
+    </ul>
+    <div class="row">
+      <figure><img class="shot" src="before/ar.jpg" alt="Before: the AR screen today"><figcaption>Before (the camera screen it is built from)</figcaption></figure>
+      <figure>
+        <div class="phone ar scan" role="img" aria-label="After: scanning a seat">
+          <div class="scrim"></div>
+          <svg class="mesh" viewBox="0 0 320 694" aria-hidden="true">
+  <defs><pattern id="tri" width="14" height="12" patternUnits="userSpaceOnUse"><path d="M0 12 L7 0 L14 12 Z M7 0 L21 0" fill="none" stroke="rgba(61,220,132,.75)" stroke-width="1"/></pattern></defs>
+  <path d="M40 250 C 60 200, 250 200, 280 250 L 290 470 C 250 520, 80 520, 30 470 Z" fill="rgba(61,220,132,.22)"/>
+  <path d="M40 250 C 60 200, 250 200, 280 250 L 290 470 C 250 520, 80 520, 30 470 Z" fill="url(#tri)"/>
+  <path d="M160 300 C 200 300, 230 330, 230 380 L 200 420 C 170 400, 150 380, 160 300 Z" fill="rgba(0,0,0,.35)"/>
+  <circle cx="160" cy="347" r="18" fill="none" stroke="#3DDC84" stroke-width="3"/>
+</svg>
+          <div class="status"></div>
+          <div class="top"><div class="pill">Cancel</div><div class="chip"><b>Seat back ▾</b><small>Scan 1 of this item</small></div><div class="pill" style="width:48px;padding:0">?</div></div>
+          <div class="say">Move slowly around the seat. Green shows what's scanned.</div>
+          <div class="arfoot">
+            <div class="chips"><div class="chipd">Fine detail</div><div class="chipd">1.8 ft away</div></div>
+            <div class="arrow3"><div class="btn">Pause</div><div class="btn main">Finish scan</div></div>
+          </div>
+        </div>
+        <figcaption>After</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="pair">
+    <h2>Measuring on a scan</h2>
+    <ul class="changes">
+      <li>The model in color. One finger turns it, two fingers zoom and move it.</li>
+      <li>Tap two points: Along the surface follows the seat's shape between them; Straight is the direct line. Both numbers show.</li>
+      <li>Save measurement names it from the checklist, as in AR. Rename, Save 3D files (OBJ and GLB), Share and Delete scan are in ⋯.</li>
+    </ul>
+    <div class="row">
+      <figure><img class="shot light" src="before/item-light.jpg" alt="Before: the item it opens from, light"><img class="shot dark" src="before/item-dark.jpg" alt="Before: the item it opens from, dark"><figcaption>Before (the item it opens from)</figcaption></figure>
+      <figure>
+        <div class="phone viewer" role="img" aria-label="After: measuring along the surface on a scan">
+          <div class="status"></div>
+          <div class="bar back"><div class="ib" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 5l-7 7 7 7"/></svg></div><h3>Seat back</h3><div class="ib" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></div></div>
+          <div class="modelbox"><svg viewBox="0 0 320 420" aria-hidden="true">
+  <defs>
+    <linearGradient id="fab" x1="0" x2="1"><stop offset="0" stop-color="#5d6369"/><stop offset=".5" stop-color="#8a9096"/><stop offset="1" stop-color="#565c61"/></linearGradient>
+    <linearGradient id="bol" x1="0" x2="1"><stop offset="0" stop-color="#4a5055"/><stop offset="1" stop-color="#6d7378"/></linearGradient>
+  </defs>
+  <path d="M70 60 C 70 30, 250 30, 250 60 L 262 330 C 230 360, 90 360, 58 330 Z" fill="url(#fab)"/>
+  <path d="M58 70 C 40 80, 38 300, 58 330 L 82 320 C 70 260, 70 120, 86 70 Z" fill="url(#bol)"/>
+  <path d="M262 70 C 280 80, 282 300, 262 330 L 238 320 C 250 260, 250 120, 234 70 Z" fill="url(#bol)"/>
+  <path d="M110 110 L 110 300 M210 110 L 210 300" stroke="#3f4448" stroke-width="2" stroke-dasharray="3 4"/>
+  <path d="M86 70 C 120 92, 200 92, 234 70" fill="none" stroke="#3f4448" stroke-width="2" stroke-dasharray="3 4"/>
+  <path d="M74 200 C 74 150, 92 120, 120 110 C 150 102, 170 102, 200 110 C 228 120, 246 150, 246 200" fill="none" stroke="#141414" stroke-width="7" stroke-linecap="round" opacity=".35"/>
+  <path d="M74 200 C 74 150, 92 120, 120 110 C 150 102, 170 102, 200 110 C 228 120, 246 150, 246 200" fill="none" stroke="#F6C324" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="74" cy="200" r="9" fill="#F6C324" stroke="#141414" stroke-width="2.5"/>
+  <circle cx="246" cy="200" r="9" fill="#F6C324" stroke="#141414" stroke-width="2.5"/>
+</svg></div>
+          <div class="rd"><div class="in"><div><div class="big">18½<span>in</span></div><p class="sub">Along the surface · straight 16¾ in</p></div></div><div class="blade" style="height:18px"></div></div>
+          <div class="toggle2"><div class="on">Along the surface</div><div>Straight</div></div>
+          <div class="foot" style="margin-top:10px"><div class="btn out">Undo</div><div class="btn main"><div class="two">Save measurement<small>Back, over the top</small></div></div></div>
+        </div>
+        <figcaption>After</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <div class="decide">
+    <h2>What happens next</h2>
+    <p>Approve in the chat, or say what to change. Your phone has no separate depth sensor, so the scan works out depth from the phone's movement: detail will be finest from 1 to 3 feet away in good light, and the first test is a scanned seat against a tape.</p>
+  </div>
+</div>
