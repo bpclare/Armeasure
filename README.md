@@ -14,8 +14,9 @@ any surface (fabric, curves), where the window tool needed a flat wall.
 - **LINE**: put the ring on where it starts, tap anywhere; on where it ends, tap. The straight distance in 3D.
 - **TRACE**: tap along a curve (over a seat's bolster, round a cushion's front); the pieces are added up, close to a
   tape laid along it.
-- **SAVE** keeps the number; **PHOTO + SAVE** keeps the camera's picture with the line and length drawn on. The next
-  checklist step comes up, so a whole seat is measured without leaving AR. **UNDO** takes the last point back.
+- **Save** keeps the number; **Photo + Save** keeps the camera's picture with the line and length drawn on. The next
+  checklist step comes up, so a whole seat is measured without leaving AR. **Undo** takes the last point back. On an
+  item, **Measure next** goes straight to the next step on its checklist.
 - Each measurement can take a tape reading typed over it (the app shows how far AR was off), be renamed, retaken or
   deleted. Inches (to the ¼) or centimeters, switched on Home.
 - Best from 1 to 3 feet away, in good light, moving the phone slowly at first so ARCore can find its place.
@@ -29,12 +30,21 @@ any surface (fabric, curves), where the window tool needed a flat wall.
   RESTORE, a deleted item or checklist goes to Trash, and UNDO shows right after any delete. A RETAKE keeps the old
   reading as a deleted one.
 - Editors are full screen; Back keeps what was typed. At Home, Back puts the app in the background.
-- Help (Home, ⋯) and the ? on the AR screen explain measuring. Settings shows the build and its commit.
+- Help (Home, ⋯) and the ? on the AR screen explain measuring. The build and its commit are at the bottom of Home's ⋯
+  menu.
+
+## The look (Nov 29, 2026)
+
+Taken from a tape measure: neutral screens, tape-blade yellow with black ink for the main action and the readout,
+green only for measured, red only for delete, numbers in a condensed tape-print face (Barlow Semi Condensed, OFL,
+`docs/design/OFL-Barlow.txt`). The main action sits in a bottom bar. Tokens and parts: `ui/Common.kt`, `ui/Parts.kt`.
+Review and mockups: `docs/design/`. Real screenshots of every screen: `./gradlew testDebugUnitTest -Pscreenshots
+--tests '*ScreenshotTour*'` (into `app/build/screenshots`).
 
 ## Storage
 
-Items live in the app's own files (`files/items/<id>/item.json` and its photos). No server, no account. **Export**
-(the item's ⋯, or SAVE ZIP / SHARE ZIP) writes `summary.txt`, `measurements.csv`, `item.json` and the photos, to
+Items live in the app's own files (`files/items/<id>/item.json` and its photos). No server, no account. **Save to
+phone** and **Share** (the item's ⋯ menu) write `summary.txt`, `measurements.csv`, `item.json` and the photos, to
 `Downloads/AR Measure/` or the share sheet. Uninstalling the app deletes its items, so export what you want to keep.
 
 ## Install and updates

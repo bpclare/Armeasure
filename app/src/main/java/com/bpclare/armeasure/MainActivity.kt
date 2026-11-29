@@ -43,6 +43,7 @@ import com.bpclare.armeasure.ui.PhotoScreen
 import com.bpclare.armeasure.ui.Prefs
 import com.bpclare.armeasure.ui.RenameScreen
 import com.bpclare.armeasure.ui.SettingsScreen
+import com.bpclare.armeasure.ui.StepScreen
 import com.bpclare.armeasure.ui.TrashScreen
 import com.bpclare.armeasure.ui.UpdateModel
 import kotlinx.coroutines.launch
@@ -69,7 +70,7 @@ class MainActivity : ComponentActivity() {
 }
 
 /** Moving between screens. Routes: home, item:<id>, new, rename:<id>, m:<item>:<measurement>, photo:<item>:<file>,
- *  settings, checklist:<id>, trash, help. */
+ *  settings, checklist:<id>, step:<checklist>:<index>, trash, help. */
 class Nav(val push: (String) -> Unit, val back: () -> Unit, val replace: (String) -> Unit)
 
 /** What every screen needs. */
@@ -110,7 +111,7 @@ fun App(store: Store, checklists: ChecklistStore, updates: UpdateModel, resumed:
         undoable = { msg, undo ->
             scope.launch {
                 snack.currentSnackbarData?.dismiss()
-                if (snack.showSnackbar(msg, "UNDO", withDismissAction = true, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
+                if (snack.showSnackbar(msg, "Undo", withDismissAction = true, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
                     undo()
                     edits++
                 }
@@ -143,6 +144,7 @@ fun App(store: Store, checklists: ChecklistStore, updates: UpdateModel, resumed:
             "photo" -> PhotoScreen(env, parts[1], parts.drop(2).joinToString(":"))
             "settings" -> SettingsScreen(env)
             "checklist" -> ChecklistScreen(env, parts[1])
+            "step" -> StepScreen(env, parts[1], parts[2].toIntOrNull() ?: 0)
             "trash" -> TrashScreen(env)
             "help" -> HelpScreen(env)
             else -> HomeScreen(env)

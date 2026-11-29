@@ -123,7 +123,7 @@ class ScreenshotTour {
         shot("$tag-04-measurement")
         back()
         back()
-        compose.onNodeWithText("+  NEW ITEM").performClick()
+        compose.onNodeWithText("New item").performClick()
         shot("$tag-05-new-item")
         back()
         compose.onNodeWithText("⋯").performClick()

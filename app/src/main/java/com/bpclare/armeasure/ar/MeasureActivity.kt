@@ -75,7 +75,6 @@ import com.bpclare.armeasure.data.Kind
 import com.bpclare.armeasure.data.Measurement
 import com.bpclare.armeasure.data.Store
 import com.bpclare.armeasure.geo.LengthUnit
-import com.bpclare.armeasure.geo.fmtBoth
 import com.bpclare.armeasure.geo.fmtLength
 import com.bpclare.armeasure.ui.AppTheme
 import com.bpclare.armeasure.ui.HELP
@@ -295,7 +294,7 @@ class MeasureActivity : ComponentActivity() {
                 item.copy(measurements = kept + m)
             }
             runOnUiThread {
-                val said = "Saved ${state.name}: ${fmtBoth(c.meters, unit)}"
+                val said = "${state.name} saved: ${fmtLength(c.meters, unit)}"
                 if (replaceId != null || item == null) {
                     finish()
                     return@runOnUiThread
@@ -426,14 +425,13 @@ internal fun sayFor(s: Snap?, u: MeasureUi): String {
     if (s == null) return "Starting AR…"
     if (!s.tracking) return s.status ?: "Move the phone slowly side to side to start."
     val far = (s.aimDistM ?: 0.0) > 1.5
-    val n = s.points.size
     return when {
-        s.complete && s.kind == Kind.LINE -> "Tap Save, or Photo + Save to keep a picture of it. Undo moves the end."
-        s.closed -> "Loop closed. Tap Save, or Photo + Save. Open loop to keep tracing."
-        s.nearStart -> "You're back at the start. Tap to close the loop."
+        s.complete && s.kind == Kind.LINE -> "Tap Save, or Photo + Save to keep a picture. Undo moves the end."
+        s.closed -> "Loop closed. Tap Save, or Photo + Save."
+        s.nearStart -> "Back at the start. Tap to close the loop."
         !s.aim -> if (s.depth) "Move a little closer, slowly, until the ring turns green." else "Aim at a spot with some detail until the ring turns green."
-        n == 0 -> "Put the ring on where it starts and tap anywhere." + if (far) " Get within about 3 ft for accuracy." else ""
-        s.kind == Kind.LINE -> "Now the ring on where it ends, and tap."
-        else -> "Tap along the curve, a point every few inches ($n points). Save at the end, or come back to the first dot to close a loop."
+        s.points.isEmpty() -> "Aim the ring at the start and tap." + if (far) " Get within about 3 ft." else ""
+        s.kind == Kind.LINE -> "Aim at the end and tap."
+        else -> "Tap every few inches along the curve. Back at the first dot closes the loop."
     }
 }

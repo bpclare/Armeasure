@@ -64,10 +64,10 @@ class BackNavigationTest {
         compose.waitForIdle()
     }
 
-    private fun home() = compose.onNodeWithText("+  NEW ITEM").assertIsDisplayed()
+    private fun home() = compose.onNodeWithText("New item").assertIsDisplayed()
     private fun openItem() {
         compose.onNodeWithText("Practice seat (demo)").performClick()
-        compose.onNodeWithText("MEASURE IN AR").assertIsDisplayed()
+        compose.onNodeWithText("Measure next").assertIsDisplayed()
     }
     private fun menu(entry: String) {
         compose.onNodeWithText("⋯").performClick()
@@ -90,11 +90,11 @@ class BackNavigationTest {
     }
 
     @Test fun backFromNewItemKeepsWhatWasTyped() {
-        compose.onNodeWithText("+  NEW ITEM").performClick()
+        compose.onNodeWithText("New item").performClick()
         compose.onNode(hasSetTextAction() and hasText("Name")).performTextInput("Rear bench")
         back()
         home()
-        compose.onNodeWithText("+  NEW ITEM").performClick()
+        compose.onNodeWithText("New item").performClick()
         compose.onNodeWithText("Rear bench").assertExists()
     }
 
@@ -104,7 +104,7 @@ class BackNavigationTest {
         compose.onNodeWithText("Tape reading", substring = true).assertExists()
         compose.onNode(hasSetTextAction() and hasText("Back height")).performTextReplacement("Back height, center")
         back()
-        compose.onNodeWithText("MEASURE IN AR").assertIsDisplayed()
+        compose.onNodeWithText("Measure next").assertIsDisplayed()
         compose.onNodeWithText("Tape reading", substring = true).assertDoesNotExist()
         assertEquals("Back height, center", store.get(itemId)!!.live.single().name)
     }
@@ -114,18 +114,18 @@ class BackNavigationTest {
         menu("Rename")
         compose.onNode(hasSetTextAction()).performTextReplacement("Driver seat (demo)")
         back()
-        compose.onNodeWithText("MEASURE IN AR").assertIsDisplayed()
+        compose.onNodeWithText("Measure next").assertIsDisplayed()
         assertEquals("Driver seat (demo)", store.get(itemId)!!.name)
     }
 
     @Test fun backClosesOnlyThePhoto() {
         openItem()
-        compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Photos · 1"))
+        compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Photos"))
         compose.onNodeWithTag("photo:p-demo.jpg").performClick()
-        compose.onNodeWithText("CLOSE").assertIsDisplayed()
+        compose.onNodeWithText("Close").assertIsDisplayed()
         back()
-        compose.onNodeWithText("CLOSE").assertDoesNotExist()
-        compose.onNodeWithText("MEASURE IN AR").assertExists()
+        compose.onNodeWithText("Close").assertDoesNotExist()
+        compose.onNodeWithText("Measure next").assertExists()
     }
 
     @Test fun backThroughSettingsAndAChecklist() {
@@ -137,6 +137,18 @@ class BackNavigationTest {
         compose.onNodeWithText("Settings").assertIsDisplayed()
         back()
         home()
+    }
+
+    @Test fun backFromAChecklistMeasurement() {
+        menu("Settings")
+        compose.onNodeWithText("Car seat").performClick()
+        compose.onNodeWithText("Back height").performClick()
+        compose.onNodeWithText("Measurement 1 of 12").assertExists()
+        compose.onNode(hasSetTextAction() and hasText("Back height")).performTextReplacement("Back height, center")
+        back()
+        compose.onNodeWithText("Checklist name").assertExists()
+        compose.onNodeWithText("Measurement 1 of 12").assertDoesNotExist()
+        assertEquals("Back height, center", com.bpclare.armeasure.data.ChecklistStore(File(ApplicationProvider.getApplicationContext<Context>().filesDir, "checklists.json")).get("car_seat")!!.steps[0].name)
     }
 
     @Test fun backFromHelpAndTrash() {
@@ -153,21 +165,21 @@ class BackNavigationTest {
     @Test fun aDeletedMeasurementComesBackWithUndo() {
         openItem()
         compose.onNodeWithText("Back height").performClick()
-        compose.onNodeWithText("Delete").performClick()
+        menu("Delete")
         compose.waitForIdle()
         assertEquals(0, store.get(itemId)!!.live.size)
-        compose.onNodeWithText("UNDO").performClick()
+        compose.onNodeWithText("Undo").performClick()
         compose.waitForIdle()
         assertEquals(1, store.get(itemId)!!.live.size)
     }
 
     @Test fun aDeletedItemWaitsInTrash() {
         openItem()
-        menu("Move item to Trash")
+        menu("Move to Trash")
         home()
         compose.onNodeWithText("Practice seat (demo)").assertDoesNotExist()
         menu("Trash")
-        compose.onNodeWithText("RESTORE").performClick()
+        compose.onNodeWithText("Restore").performClick()
         back()
         compose.onNodeWithText("Practice seat (demo)").assertExists()
     }

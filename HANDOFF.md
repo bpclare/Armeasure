@@ -37,6 +37,10 @@ photos). Started from Contrain's AR window measure (bpclare/Contrain `web/photos
   deletedAt, plain photos move to deletedPhotos. Lists, exports and "measured" checks must use `item.live`.
 - Back rules live in `MainActivity` (the screen stack, root Back minimizes) and in each editor's BackHandler (saves or
   keeps a draft). Every new screen or layer needs a test in BackNavigationTest or ArPanelsBackTest.
+- The look lives in `ui/Common.kt` (colors, the tape-print face, AppTheme) and `ui/Parts.kt` (TopBar, BottomBar,
+  MainButton, SecondButton, Readout, TapeBlade, StatusDot, ListCard). Build screens from those; yellow is only for the
+  main action and the readout, green only for measured. New or changed screens need a Before / After mockup first:
+  the ScreenshotTour test makes the Before pictures.
 - Checklists live in `files/checklists.json` (seeded from `Checklists.DEFAULTS` the first time). Items refer to one by
   id; steps match measurements by name.
 

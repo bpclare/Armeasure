@@ -1,6 +1,6 @@
-// FULL-SCREEN EDITORS (Bryan's rules, Nov 18: "edit screens full screen (not pop-ups)"; "Back never drops unsaved
-// input"). Back keeps what was typed: a new item's name stays as a draft for next time; a rename or a measurement's
-// name and tape reading are saved, as SAVE would.
+// FULL-SCREEN EDITORS (Bryan's rules: forms full screen with Save; "Back never drops unsaved input"), in the Nov 29
+// look: the top bar, the fields, Save (or Create) in the bottom bar. Back keeps what was typed: a new item's name stays
+// as a draft for next time; a rename or a measurement's name and tape reading are saved, as Save would.
 package com.bpclare.armeasure.ui
 
 import androidx.activity.compose.BackHandler
@@ -9,26 +9,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bpclare.armeasure.Env
@@ -48,32 +41,38 @@ import com.bpclare.armeasure.ar.MeasureActivity
 import com.bpclare.armeasure.data.Kind
 import com.bpclare.armeasure.geo.LengthUnit
 import com.bpclare.armeasure.geo.M_TO_IN
-import com.bpclare.armeasure.geo.fmtBoth
 import com.bpclare.armeasure.geo.fmtCm
 import com.bpclare.armeasure.geo.fmtDiff
 import com.bpclare.armeasure.geo.fmtIn
+import com.bpclare.armeasure.geo.fmtLength
 import com.bpclare.armeasure.geo.parseLength
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** A full-screen editor: the top bar, the fields scrolling, the main action at the bottom (above the keyboard). */
 @Composable
-private fun EditorScaffold(title: String, onBack: () -> Unit, action: String? = null, onAction: () -> Unit = {}, content: @Composable () -> Unit) {
+fun EditorScaffold(
+    title: String,
+    onBack: () -> Unit,
+    action: String,
+    onAction: () -> Unit,
+    menu: List<MenuEntry> = emptyList(),
+    content: @Composable () -> Unit,
+) {
     BackHandler(onBack = onBack)
+    val l = looks()
     Scaffold(
-        topBar = {
-            TopAppBar(
-                navigationIcon = { BackButton(onBack) },
-                title = { Text(title, fontWeight = FontWeight.Bold) },
-                actions = { if (action != null) TextButton(onClick = onAction) { Text(action, fontWeight = FontWeight.Bold) } },
-            )
-        },
+        containerColor = l.paper,
+        topBar = { TopBar(title, onBack = onBack, menu = menu) },
+        bottomBar = { Box(Modifier.imePadding()) { BottomBar { MainButton(action, Modifier.weight(1f), onClick = onAction) } } },
     ) { pad ->
         Centered {
-            Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 content()
             }
         }
     }
 }
+
+private val FieldShape = RoundedCornerShape(12.dp)
 
 @Composable
 fun NewItemScreen(env: Env, draftName: String, draftChecklist: String?, onDraft: (String, String?) -> Unit, onCreate: (String, String?) -> Unit) {
@@ -81,24 +80,25 @@ fun NewItemScreen(env: Env, draftName: String, draftChecklist: String?, onDraft:
     var name by rememberSaveable { mutableStateOf(draftName) }
     var checklist by rememberSaveable { mutableStateOf(draftChecklist ?: checklists.firstOrNull()?.id) }
     val create = { onCreate(name.trim().ifEmpty { "Item" }, checklist) }
-    EditorScaffold("New item", onBack = { onDraft(name, checklist); env.nav.back() }, action = "CREATE", onAction = create) {
+    EditorScaffold("New item", onBack = { onDraft(name, checklist); env.nav.back() }, action = "Create", onAction = create) {
         OutlinedTextField(
-            name, { name = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            name, { name = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = FieldShape,
             label = { Text("Name") }, placeholder = { Text("2019 F-150, driver seat") },
         )
-        Text("Checklist", fontWeight = FontWeight.Bold)
+        SectionLabel("Checklist")
         val choices = listOf<Pair<String?, String>>(null to "Free measuring (name each one)") + checklists.map { it.id to it.name }
-        choices.forEach { (id, label) ->
-            Row(
-                Modifier.fillMaxWidth().selectable(selected = checklist == id, onClick = { checklist = id }).padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = checklist == id, onClick = { checklist = id })
-                Text(label, style = MaterialTheme.typography.bodyLarge)
+        ListCard(rows = choices.map { (id, label) ->
+            {
+                Row(
+                    Modifier.fillMaxWidth().selectable(selected = checklist == id, onClick = { checklist = id }).padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = checklist == id, onClick = { checklist = id })
+                    Text(label, fontSize = 16.sp)
+                }
             }
-        }
-        Muted("Checklists are edited in Settings.")
-        Button(onClick = create, modifier = Modifier.fillMaxWidth()) { Text("CREATE", fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp)) }
+        })
+        Muted("Checklists are changed in Settings.")
     }
 }
 
@@ -113,8 +113,8 @@ fun RenameScreen(env: Env, id: String) {
         }
         env.nav.back()
     }
-    EditorScaffold("Rename", onBack = save, action = "SAVE", onAction = save) {
-        OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
+    EditorScaffold("Rename", onBack = save, action = "Save", onAction = save) {
+        OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") }, modifier = Modifier.fillMaxWidth(), shape = FieldShape)
     }
 }
 
@@ -137,73 +137,87 @@ fun MeasurementScreen(env: Env, itemId: String, mid: String) {
     var tape by rememberSaveable(mid) { mutableStateOf(tapeText(m.tapeMeters, unit)) }
     val tapeM = parseLength(tape, unit)
 
-    fun save(): Boolean {
+    fun save() {
         val newTape = if (tape.isBlank()) null else tapeM ?: m.tapeMeters
         val newName = name.trim().ifEmpty { m.name }
         if (newName != m.name || newTape != m.tapeMeters) {
             env.store.update(itemId) { it.copy(measurements = it.measurements.map { x -> if (x.id == mid) x.copy(name = newName, tapeMeters = newTape) else x }) }
             env.changed()
         }
-        return true
     }
     val done = { save(); env.nav.back() }
+    val other = if (unit == LengthUnit.IN) LengthUnit.CM else LengthUnit.IN
+    val fromTape = tape.isNotBlank() && tapeM != null
+    val shown = (if (fromTape) tapeM else null) ?: m.arMeters
 
-    EditorScaffold(m.name, onBack = done, action = "Save", onAction = done) {
-        if (m.photo != null) {
-            Thumb(env.store.file(itemId, m.photo), Modifier.fillMaxWidth().aspectRatio(0.75f), maxPx = 1200, crop = false) {
-                save()
-                env.nav.push("photo:$itemId:${m.photo}")
-            }
-            Muted("Tap the photo to see it full size.")
-        }
-        Text(
-            "AR read " + (m.arMeters?.let { fmtBoth(it, unit) } ?: "nothing") + if (m.kind == Kind.PATH) " · traced, ${m.points.size} points" + (if (m.closed) ", closed loop" else "") else "",
-            fontSize = 15.sp,
-        )
-        OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(
-            tape, { tape = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            label = { Text("Tape reading (${if (unit == LengthUnit.IN) "in" else "cm"}), optional") },
-            placeholder = { Text(if (unit == LengthUnit.IN) "22 1/4" else "56.5") },
-            isError = tape.isNotBlank() && tapeM == null,
-            supportingText = { if (tape.isNotBlank() && tapeM == null) Text(if (unit == LengthUnit.IN) "Type it like 22, 22.25 or 22 1/4" else "Type it like 56 or 56.5") },
-        )
-        if (tapeM != null && m.arMeters != null) Muted("AR was ${fmtDiff(m.arMeters - tapeM, unit)} from the tape. The tape's number is used.")
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(onClick = {
+    EditorScaffold(
+        m.name, onBack = done, action = "Save", onAction = done,
+        menu = listOf(
+            MenuEntry("Retake in AR") {
                 save()
                 env.nav.back()
                 ctx.startActivity(MeasureActivity.intent(ctx, itemId, m.name, m.kind, replaceId = mid))
-            }) { Text("Retake in AR") }
-            OutlinedButton(onClick = {
+            },
+            MenuEntry("Delete", danger = true) {
                 env.store.update(itemId) { it.copy(measurements = it.measurements.map { x -> if (x.id == mid) x.copy(deletedAt = System.currentTimeMillis()) else x }) }
                 env.changed()
                 env.nav.back()
                 env.undoable("${m.name} deleted") {
                     env.store.update(itemId) { it.copy(measurements = it.measurements.map { x -> if (x.id == mid) x.copy(deletedAt = null) else x }) }
                 }
-            }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+        ),
+    ) {
+        if (shown != null) {
+            val how = listOf(
+                fmtLength(shown, other),
+                if (m.kind == Kind.PATH) (if (m.closed) "closed loop, ${m.points.size} points" else "traced, ${m.points.size} points") else "straight line",
+                if (fromTape) "from the tape" else "read in AR",
+            ).joinToString(" · ")
+            Readout(shown, unit, how)
         }
-        Spacer(Modifier.size(8.dp))
-        Button(onClick = done, modifier = Modifier.fillMaxWidth()) { Text("Save", fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp)) }
+        if (m.photo != null) {
+            Thumb(env.store.file(itemId, m.photo), Modifier.fillMaxWidth().aspectRatio(4f / 3f), maxPx = 1200, description = "Photo of ${m.name}, tap to see it full size") {
+                save()
+                env.nav.push("photo:$itemId:${m.photo}")
+            }
+        }
+        OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") }, modifier = Modifier.fillMaxWidth(), shape = FieldShape)
+        OutlinedTextField(
+            tape, { tape = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = FieldShape,
+            label = { Text("Tape reading, ${if (unit == LengthUnit.IN) "inches" else "centimeters"} (optional)") },
+            placeholder = { Text(if (unit == LengthUnit.IN) "24 1/4" else "61.5") },
+            isError = tape.isNotBlank() && tapeM == null,
+            supportingText = {
+                Text(
+                    when {
+                        tape.isNotBlank() && tapeM == null -> if (unit == LengthUnit.IN) "Type it like 24, 24.25 or 24 1/4." else "Type it like 61 or 61.5."
+                        tapeM != null && m.arMeters != null -> "AR read ${fmtLength(m.arMeters, unit)}, ${fmtDiff(m.arMeters - tapeM, unit)} from the tape. The tape's number is used."
+                        else -> "Type a tape reading and it replaces the AR number."
+                    },
+                    fontSize = 14.sp,
+                )
+            },
+        )
     }
 }
 
-/** A photo full screen. Back (or CLOSE) closes only the photo. A plain photo can be deleted (restorable). */
+/** A photo full screen, always dark like the phone's own viewer. Back (or Close) closes only the photo. A plain photo
+ *  can be deleted (restorable). */
 @Composable
 fun PhotoScreen(env: Env, itemId: String, file: String) {
     val item = remember(itemId, env.version) { env.store.get(itemId) }
     val plain = item?.photos?.contains(file) == true
     Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
-        Thumb(env.store.file(itemId, file), Modifier.fillMaxSize(), maxPx = 2400, crop = false)
-        Row(Modifier.align(Alignment.BottomCenter).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (plain) OutlinedButton(onClick = {
+        Thumb(env.store.file(itemId, file), Modifier.fillMaxSize(), maxPx = 2400, crop = false, description = "Photo")
+        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (plain) SecondButton("Delete", Modifier.weight(1f), color = Color(0xFFB3261E)) {
                 env.store.update(itemId) { it.copy(photos = it.photos - file, deletedPhotos = it.deletedPhotos + file) }
                 env.changed()
                 env.nav.back()
                 env.undoable("Photo deleted") { env.store.update(itemId) { it.copy(photos = it.photos + file, deletedPhotos = it.deletedPhotos - file) } }
-            }) { Text("DELETE", color = Color(0xFFFFB4A9)) }
-            Button(onClick = { env.nav.back() }) { Text("CLOSE") }
+            }
+            MainButton("Close", Modifier.weight(1f)) { env.nav.back() }
         }
     }
 }

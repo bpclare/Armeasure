@@ -1,15 +1,13 @@
-// AN ITEM: its checklist (each step measured or not; tap MEASURE to do it in AR), any other measurements, its
-// photos, notes, and export. A measurement opens full screen (MeasurementScreen). Deletes go to the item's own
-// "Deleted" list (measurements, photos) or Trash (the item), each restorable, with UNDO right away.
+// AN ITEM (the Nov 29 look): progress at the top, the checklist as compact rows with the number big on the right and
+// a green check on each one measured, the next one highlighted. The bottom bar: Photo, and Measure next (straight to
+// the next step in AR). Rename, Save to phone, Share and Move to Trash are in the ⋯ menu. Deleted measurements and
+// photos wait at the bottom with Restore.
 package com.bpclare.armeasure.ui
 
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,19 +18,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,9 +34,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
@@ -61,12 +54,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ItemScreen(env: Env, id: String) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = env.store
+    val l = looks()
     val item = remember(id, env.version) { store.get(id) }
     if (item == null || item.deletedAt != null) {
         LaunchedEffect(Unit) { env.nav.back() }
@@ -74,7 +67,6 @@ fun ItemScreen(env: Env, id: String) {
     }
     val checklist = env.checklists.get(item.template)
     var notes by remember(id) { mutableStateOf(item.notes) }
-    var menu by remember { mutableStateOf(false) }
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun measure(name: String?, kind: Kind?) = ctx.startActivity(MeasureActivity.intent(ctx, id, name, kind))
@@ -118,58 +110,70 @@ fun ItemScreen(env: Env, id: String) {
         env.undoable("${item.name} moved to Trash") { store.restore(id) }
     }
 
+    val next = Checklists.nextStep(item, checklist)
     Scaffold(
+        containerColor = l.paper,
         topBar = {
-            TopAppBar(
-                navigationIcon = { BackButton { env.nav.back() } },
-                title = { Text(item.name, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { env.nav.push("rename:$id") }) },
-                actions = {
-                    Box {
-                        TextButton(onClick = { menu = true }) { Text("⋯", fontSize = 22.sp) }
-                        DropdownMenu(menu, { menu = false }) {
-                            DropdownMenuItem({ Text("Rename") }, onClick = { menu = false; env.nav.push("rename:$id") })
-                            DropdownMenuItem({ Text("Save ZIP to Downloads") }, onClick = { menu = false; export(false) })
-                            DropdownMenuItem({ Text("Share ZIP") }, onClick = { menu = false; export(true) })
-                            DropdownMenuItem({ Text("Move item to Trash") }, onClick = { menu = false; trashItem() })
-                        }
-                    }
-                },
+            TopBar(
+                item.name, onBack = { env.nav.back() },
+                menu = listOf(
+                    MenuEntry("Rename") { env.nav.push("rename:$id") },
+                    MenuEntry("Save to phone") { export(false) },
+                    MenuEntry("Share") { export(true) },
+                    MenuEntry("Move to Trash", danger = true) { trashItem() },
+                ),
             )
+        },
+        bottomBar = {
+            BottomBar {
+                SecondButton("Photo", Modifier.weight(1f)) { takePhoto() }
+                if (next != null) MainButton("Measure next", Modifier.weight(1.5f), sub = next.name) { measure(next.name, next.kind) }
+                else MainButton("Measure", Modifier.weight(1.5f)) { measure(null, null) }
+            }
         },
     ) { pad ->
         Centered {
-            LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        val next = Checklists.nextStep(item, checklist)
-                        Button(onClick = { measure(next?.name, next?.kind) }, modifier = Modifier.weight(1.4f)) {
-                            Text("MEASURE IN AR", fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp))
-                        }
-                        OutlinedButton(onClick = { takePhoto() }, modifier = Modifier.weight(1f)) { Text("TAKE PHOTO", modifier = Modifier.padding(vertical = 6.dp)) }
-                    }
-                }
-                if (checklist != null) {
+            LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (checklist != null && checklist.steps.isNotEmpty()) {
+                    val done = checklist.steps.count { Checklists.measured(item, it) != null }
                     item {
-                        val done = checklist.steps.count { Checklists.measured(item, it) != null }
-                        Section("${checklist.name} checklist · $done of ${checklist.steps.size}")
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(l.surface).padding(14.dp)) {
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text("$done", fontFamily = Tape, fontWeight = FontWeight.Bold, fontSize = 32.sp, lineHeight = 32.sp)
+                                Text(" of ${checklist.steps.size} measured", fontFamily = Tape, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, color = l.muted, modifier = Modifier.padding(bottom = 2.dp))
+                            }
+                            Progress(done.toFloat() / checklist.steps.size, height = 10.dp, modifier = Modifier.padding(top = 10.dp))
+                        }
                     }
-                    items(checklist.steps, key = { "step:" + it.name }) { step ->
-                        val m = Checklists.measured(item, step)
-                        StepRow(env, id, step, m, onMeasure = { measure(step.name, step.kind) }, onOpen = { m?.let { env.nav.push("m:$id:${it.id}") } })
+                    item { SectionLabel("${checklist.name} checklist") }
+                    item {
+                        ListCard(rows = checklist.steps.map { step ->
+                            {
+                                val m = Checklists.measured(item, step)
+                                StepRow(step, m, isNext = step == next, env = env) {
+                                    if (m != null) env.nav.push("m:$id:${m.id}") else measure(step.name, step.kind)
+                                }
+                            }
+                        })
                     }
                 }
                 val others = item.live.filter { !Checklists.isStep(checklist, it.name) }
-                if (others.isNotEmpty() || checklist == null) item { Section(if (checklist != null) "Other measurements" else "Measurements") }
-                if (others.isEmpty() && checklist == null) item { Muted("None yet. Tap MEASURE IN AR.") }
-                items(others, key = { it.id }) { m -> MeasurementRow(env, id, m) { env.nav.push("m:$id:${m.id}") } }
-                item { Section("Photos · ${item.photos.size}") }
+                if (others.isNotEmpty()) {
+                    item { SectionLabel(if (checklist != null) "Other measurements" else "Measurements") }
+                    item { ListCard(rows = others.map { m -> { MeasurementRow(m, env) { env.nav.push("m:$id:${m.id}") } } }) }
+                } else if (checklist == null) {
+                    item { Muted("Nothing measured yet. Tap Measure to start.", Modifier.padding(4.dp)) }
+                }
+                item { SectionLabel("Photos") }
                 item {
-                    if (item.photos.isEmpty()) Muted("Plain photos of the item go here (TAKE PHOTO).")
+                    if (item.photos.isEmpty()) Muted("No photos yet. Tap Photo to add one.", Modifier.padding(start = 4.dp))
                     else LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(item.photos) { p -> Thumb(store.file(id, p), Modifier.size(96.dp).testTag("photo:$p")) { env.nav.push("photo:$id:$p") } }
+                        items(item.photos) { p ->
+                            Thumb(store.file(id, p), Modifier.size(96.dp).testTag("photo:$p"), description = "Photo of ${item.name}") { env.nav.push("photo:$id:$p") }
+                        }
                     }
                 }
-                item { Section("Notes") }
+                item { SectionLabel("Notes") }
                 item {
                     OutlinedTextField(
                         notes,
@@ -177,18 +181,12 @@ fun ItemScreen(env: Env, id: String) {
                             notes = v
                             store.update(id) { it.copy(notes = v) }
                         },
-                        modifier = Modifier.fillMaxWidth(), minLines = 3,
+                        modifier = Modifier.fillMaxWidth(), minLines = 3, shape = RoundedCornerShape(12.dp),
                         placeholder = { Text("Material, color, stitching, anything for the maker") },
                     )
                 }
-                item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 8.dp)) {
-                        FilledTonalButton(onClick = { export(false) }, modifier = Modifier.weight(1f)) { Text("SAVE ZIP") }
-                        FilledTonalButton(onClick = { export(true) }, modifier = Modifier.weight(1f)) { Text("SHARE ZIP") }
-                    }
-                }
                 if (item.deletedMeasurements.isNotEmpty() || item.deletedPhotos.isNotEmpty()) {
-                    item { Section("Deleted (restorable)") }
+                    item { SectionLabel("Deleted (can be restored)") }
                     items(item.deletedMeasurements, key = { "del:" + it.id }) { m ->
                         DeletedRow("${m.name}: ${m.meters?.let { fmtLength(it, env.unit) } ?: "not measured"}") {
                             store.update(id) { it.copy(measurements = it.measurements.map { x -> if (x.id == m.id) x.copy(deletedAt = null) else x }) }
@@ -208,58 +206,52 @@ fun ItemScreen(env: Env, id: String) {
 }
 
 @Composable
-fun Section(text: String) = Text(text, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
-
-@Composable
-fun Muted(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-@Composable
 private fun DeletedRow(label: String, photo: File? = null, onRestore: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (photo != null) {
             Thumb(photo, Modifier.size(40.dp))
             Spacer(Modifier.size(10.dp))
         }
-        Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        TextButton(onClick = onRestore) { Text("RESTORE") }
+        Text(label, Modifier.weight(1f), color = looks().muted)
+        TextButton(onClick = onRestore, modifier = Modifier.padding(start = 4.dp)) { Text("Restore", fontWeight = FontWeight.Bold) }
     }
 }
 
+/** What a measurement is, in a few words: "Line · photo", "Trace · closed loop". */
+private fun kindWords(kind: Kind, m: Measurement?) = buildList {
+    add(if (kind == Kind.PATH) "Trace" else "Line")
+    if (m?.closed == true) add("closed loop")
+    if (m?.photo != null) add("photo")
+}.joinToString(" · ")
+
 @Composable
-private fun StepRow(env: Env, id: String, step: Step, m: Measurement?, onMeasure: () -> Unit, onOpen: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable { if (m != null) onOpen() else onMeasure() }) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (m?.photo != null) Thumb(env.store.file(id, m.photo), Modifier.size(52.dp))
-            else Box(Modifier.size(52.dp).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                Text(if (step.kind == Kind.PATH) "〰" else "↔", Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 20.sp)
-            }
-            Spacer(Modifier.size(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(step.name, fontWeight = FontWeight.Bold)
-                if (step.hint.isNotBlank()) Text(step.hint, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
-            }
-            Spacer(Modifier.size(8.dp))
-            val v = m?.meters
-            if (v != null) Column(horizontalAlignment = Alignment.End) {
-                Text(fmtLength(v, env.unit), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                if (m.tapeMeters != null) Text("tape", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else TextButton(onClick = onMeasure) { Text("MEASURE") }
+private fun StepRow(step: Step, m: Measurement?, isNext: Boolean, env: Env, onClick: () -> Unit) {
+    val l = looks()
+    ListRow(onClick, background = if (isNext) l.nextTint else androidx.compose.ui.graphics.Color.Transparent) {
+        StatusDot(if (m != null) Status.DONE else if (isNext) Status.NEXT else Status.TODO)
+        Column(Modifier.weight(1f)) {
+            Text(step.name, fontWeight = FontWeight.Medium, fontSize = 16.sp)
+            val sub = if (m != null || step.hint.isBlank()) kindWords(step.kind, m) else "${kindWords(step.kind, null)} · ${step.hint}"
+            Text(sub, color = l.muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        val v = m?.meters
+        if (v != null) Column(horizontalAlignment = Alignment.End) {
+            TapeNumber(v, env.unit)
+            if (m.tapeMeters != null) Text("tape", color = l.muted, fontSize = 12.sp)
+        } else if (isNext) {
+            Text("Next", Modifier.clip(RoundedCornerShape(8.dp)).background(Blade).padding(horizontal = 8.dp, vertical = 2.dp), color = BladeInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
         }
     }
 }
 
 @Composable
-private fun MeasurementRow(env: Env, id: String, m: Measurement, onOpen: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Thumb(m.photo?.let { env.store.file(id, it) }, Modifier.size(52.dp))
-            Spacer(Modifier.size(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(m.name, fontWeight = FontWeight.Bold)
-                Text(if (m.kind == Kind.PATH) "Traced, ${m.points.size} points" else "Straight line", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            m.meters?.let { Text(fmtLength(it, env.unit), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
+private fun MeasurementRow(m: Measurement, env: Env, onClick: () -> Unit) {
+    ListRow(onClick) {
+        StatusDot(Status.DONE)
+        Column(Modifier.weight(1f)) {
+            Text(m.name, fontWeight = FontWeight.Medium, fontSize = 16.sp)
+            Text(kindWords(m.kind, m), color = looks().muted, fontSize = 14.sp, maxLines = 1)
         }
+        m.meters?.let { TapeNumber(it, env.unit) }
     }
 }
-

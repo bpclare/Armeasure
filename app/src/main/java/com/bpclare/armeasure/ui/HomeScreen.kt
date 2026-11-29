@@ -5,7 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,16 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +26,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -42,7 +37,6 @@ import com.bpclare.armeasure.BuildConfig
 import com.bpclare.armeasure.Env
 import com.bpclare.armeasure.data.Checklists
 import com.bpclare.armeasure.data.Item
-import com.bpclare.armeasure.data.Store
 import com.bpclare.armeasure.update.Release
 import com.bpclare.armeasure.update.Updater
 import kotlinx.coroutines.CoroutineScope
@@ -99,89 +93,77 @@ class UpdateModel(private val app: Context) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(env: Env) {
     val ctx = LocalContext.current
     val items = remember(env.version) { env.store.list() }
-    var menu by remember { mutableStateOf(false) }
     val updates = env.updates
+    val l = looks()
 
     Scaffold(
+        containerColor = l.paper,
         topBar = {
-            TopAppBar(
-                title = { Text("AR Measure", fontWeight = FontWeight.Bold) },
-                actions = {
-                    Box {
-                        TextButton(onClick = { menu = true }) { Text("⋯", fontSize = 22.sp) }
-                        DropdownMenu(menu, { menu = false }) {
-                            DropdownMenuItem({ Text("Settings") }, onClick = { menu = false; env.nav.push("settings") })
-                            DropdownMenuItem({ Text("Help") }, onClick = { menu = false; env.nav.push("help") })
-                            DropdownMenuItem({ Text("Trash") }, onClick = { menu = false; env.nav.push("trash") })
-                        }
-                    }
-                },
+            TopBar(
+                "AR Measure",
+                menu = listOf(
+                    MenuEntry("Settings") { env.nav.push("settings") },
+                    MenuEntry("Trash") { env.nav.push("trash") },
+                    MenuEntry("Help") { env.nav.push("help") },
+                    MenuEntry("Check for updates") { updates.check(manual = true) },
+                ),
+                footer = buildLabel,
             )
         },
+        bottomBar = { BottomBar { MainButton("New item", Modifier.weight(1f)) { env.nav.push("new") } } },
     ) { pad ->
         Centered {
-            LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 updates.release?.let { r ->
                     item {
-                        Card {
-                            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ListCard(rows = listOf {
+                            ListRow(null) {
                                 Column(Modifier.weight(1f)) {
                                     Text("Update ready: ${r.title}", fontWeight = FontWeight.Bold)
-                                    Text(updates.status ?: "You have build ${BuildConfig.VERSION_CODE}.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Muted(updates.status ?: "You have build ${BuildConfig.VERSION_CODE}.")
                                 }
-                                Button(onClick = { updates.install(ctx) }) { Text("INSTALL") }
+                                SecondButton("Install") { updates.install(ctx) }
                             }
-                        }
+                        })
                     }
                 }
-                item {
-                    Button(onClick = { env.nav.push("new") }, modifier = Modifier.fillMaxWidth()) {
-                        Text("+  NEW ITEM", fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp))
-                    }
-                }
-                if (items.isEmpty()) {
-                    item {
-                        Text(
-                            "Nothing measured yet. Start a new item (a car seat, a cushion, anything), then measure it in AR. Help is in the ⋯ menu.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                items(items, key = { it.id }) { item -> ItemCard(env, item) { env.nav.push("item:${item.id}") } }
-                item {
-                    Text(
-                        buildLabel, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp,
-                        modifier = Modifier.fillMaxWidth().padding(top = 24.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
-                }
+                if (updates.release == null && updates.status != null) item { Muted(updates.status!!) }
+                if (items.isEmpty()) item { Muted("Nothing measured yet. Tap New item to start.", Modifier.padding(4.dp)) }
+                else item { ListCard(rows = items.map { item -> { ItemRow(env, item) { env.nav.push("item:${item.id}") } } }) }
             }
         }
     }
 }
 
 @Composable
-private fun ItemCard(env: Env, item: Item, onClick: () -> Unit) {
-    val store: Store = env.store
+private fun ItemRow(env: Env, item: Item, onClick: () -> Unit) {
+    val l = looks()
     val photo = item.live.firstNotNullOfOrNull { it.photo } ?: item.photos.firstOrNull()
     val checklist = env.checklists.get(item.template)
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Thumb(photo?.let { store.file(item.id, it) }, Modifier.size(64.dp))
-            Spacer(Modifier.size(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(item.name, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                val done = checklist?.let { c -> " · ${c.steps.count { Checklists.measured(item, it) != null }} of ${c.steps.size} on the ${c.name.lowercase()} list" } ?: ""
+    val photos = item.photos.size + item.live.count { it.photo != null }
+    ListRow(onClick) {
+        if (photo != null) Thumb(env.store.file(item.id, photo), Modifier.size(56.dp))
+        else Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(l.line), contentAlignment = Alignment.Center) {
+            Text("↔", color = l.muted, fontSize = 22.sp)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(item.name, fontWeight = FontWeight.Medium, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val photoWords = when (photos) { 0 -> ""; 1 -> " · 1 photo"; else -> " · $photos photos" }
+            if (checklist != null && checklist.steps.isNotEmpty()) {
+                val done = checklist.steps.count { Checklists.measured(item, it) != null }
+                Text("$done of ${checklist.steps.size} measured$photoWords", color = l.muted, fontSize = 14.sp, maxLines = 1)
+                Progress(done.toFloat() / checklist.steps.size, modifier = Modifier.padding(top = 6.dp))
+            } else {
                 Text(
-                    "${item.live.size} measured · ${item.photos.size + item.live.count { it.photo != null }} photos$done",
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    (if (item.live.isEmpty()) "Free measuring · none yet" else "${item.live.size} measured") + photoWords,
+                    color = l.muted, fontSize = 14.sp, maxLines = 1,
                 )
-                Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(item.updatedAt)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(item.updatedAt)), color = l.muted, fontSize = 13.sp)
         }
     }
 }
