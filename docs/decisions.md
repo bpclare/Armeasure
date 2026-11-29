@@ -22,3 +22,6 @@ Bryan's answers, newest last. A later answer names what it replaces.
 | Nov 29, 2026 | Typeface for numbers | "Tape print for numbers": Barlow Semi Condensed for big numbers and titles, built into the app |
 | Nov 29, 2026 | "Can we offer to smooth a curve also?" | Smoothing does "Both": evens out shaky points, then rounds the corners between taps so the length follows the curve. Offered "On the measurement" (a Smooth switch showing both numbers). Default "On for every trace": new traces are smoothed; traces saved before this keep their numbers until Smooth is switched on |
 | Nov 29, 2026 | "Are there any other measuring methods we can use? Like how the quest 3 maps a room?" Offered: a photo scan (RealityScan) to import, a live depth scan in the app, a photo with a size marker, a Bluetooth laser | "Live depth scan in AR Measure": sweep the phone and build a 3D model in the app, Quest style |
+| Nov 29, 2026 | Live depth scan: what for | All four: measure along the surface (two taps, the line follows the shape), measure later on the saved scan (a 3D viewer), send the 3D model (in Save to phone / Share), see what's covered while scanning |
+| Nov 29, 2026 | Scan detail | "As fine as the phone can" |
+| Nov 29, 2026 | His phone | "Z fold 8 ultra" |
