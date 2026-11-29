@@ -4,8 +4,8 @@ Open items first. Tick them off here (or tell Claude and it will).
 
 ## Open
 
-- Waiting to ship (say "ship"): each scan saves a log to Downloads, AR Measure, Scan logs. Scan again after it
-  ships and attach that ZIP in the chat so Claude can replay what your phone saw.
+- After the next update: scan a seat (sweep for the shape, then within 2 feet of a seam for detail), then attach the
+  log ZIP from Downloads, AR Measure, Scan logs in the chat so Claude can replay what your phone saw.
 - With build 6: on an item tap Scan, sweep round a seat slowly 1 to 3 feet away until it is mostly green,
   tap Finish scan, then tap two points on the model and compare Along the surface with a tape laid over the seat.
 1. Install build 6: open AR Measure, tap Install on "Update ready", confirm. The last line of Home's ⋯ menu should

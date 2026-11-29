@@ -52,6 +52,7 @@ import com.bpclare.armeasure.ui.HELP
 private val Scrim = Color(0xB8000000)
 private val Dark = Color(0xEB1C1F22)
 private val CoverGreen = 0x993DDC84.toInt()
+private val WireWhite = 0xB3FFFFFF.toInt()
 
 /** The names a scan usually gets (Bryan, Nov 29: "seat back, cushion, headrest each its own"). */
 val SCAN_NAMES = listOf("Seat back", "Cushion", "Headrest", "Armrest")
@@ -83,6 +84,40 @@ fun projectPoints(xyz: FloatArray, view: FloatArray, proj: FloatArray, w: Int, h
     return n
 }
 
+/** Every vertex onto the screen: x,y per vertex, NaN when behind the camera. Pure. */
+fun projectAll(xyz: FloatArray, view: FloatArray, proj: FloatArray, w: Int, h: Int): FloatArray {
+    val out = FloatArray(xyz.size / 3 * 2)
+    for (i in 0 until xyz.size / 3) {
+        val x = xyz[3 * i]; val y = xyz[3 * i + 1]; val z = xyz[3 * i + 2]
+        val vx = view[0] * x + view[4] * y + view[8] * z + view[12]
+        val vy = view[1] * x + view[5] * y + view[9] * z + view[13]
+        val vz = view[2] * x + view[6] * y + view[10] * z + view[14]
+        val vw = view[3] * x + view[7] * y + view[11] * z + view[15]
+        val cx = proj[0] * vx + proj[4] * vy + proj[8] * vz + proj[12] * vw
+        val cy = proj[1] * vx + proj[5] * vy + proj[9] * vz + proj[13] * vw
+        val cw = proj[3] * vx + proj[7] * vy + proj[11] * vz + proj[15] * vw
+        if (cw <= 1e-6f) { out[2 * i] = Float.NaN; out[2 * i + 1] = Float.NaN; continue }
+        out[2 * i] = (cx / cw + 1) / 2 * w
+        out[2 * i + 1] = (1 - cy / cw) / 2 * h
+    }
+    return out
+}
+
+/** The wireframe's lines (x1,y1,x2,y2 per edge) for edges with both ends in front of the camera; returns the count. */
+fun wireLines(screen: FloatArray, edges: IntArray, out: FloatArray): Int {
+    var n = 0
+    var i = 0
+    while (i + 1 < edges.size) {
+        val a = edges[i]; val b = edges[i + 1]
+        i += 2
+        val ax = screen[2 * a]; val ay = screen[2 * a + 1]; val bx = screen[2 * b]; val by = screen[2 * b + 1]
+        if (ax.isNaN() || bx.isNaN()) continue
+        out[4 * n] = ax; out[4 * n + 1] = ay; out[4 * n + 2] = bx; out[4 * n + 3] = by
+        n++
+    }
+    return n
+}
+
 /** What the instruction line says. */
 fun scanWords(s: ScanSnap?, u: ScanUi): String = when {
     u.building -> "Building the model…"
@@ -90,7 +125,7 @@ fun scanWords(s: ScanSnap?, u: ScanUi): String = when {
     s == null -> "Starting the camera…"
     !s.tracking -> s.status ?: "Move the phone slowly side to side to start."
     s.cells == 0 -> "Aim at the seat from 1 to 3 feet away and move slowly."
-    else -> "Move slowly around the seat. Green shows what's scanned."
+    else -> "Move slowly around the seat to build the shape. Get within 2 feet of a spot for detail: it turns green."
 }
 
 @Composable
@@ -122,11 +157,23 @@ fun ScanControls(
     Box(Modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize()) {
             val now = s ?: return@Canvas
-            if (now.coverage.isEmpty()) return@Canvas
-            val out = FloatArray(now.coverage.size / 3 * 2)
-            val n = projectPoints(now.coverage, now.view, now.proj, now.w, now.h, out)
-            val paint = android.graphics.Paint().apply { color = CoverGreen; strokeWidth = 4f * density; strokeCap = android.graphics.Paint.Cap.ROUND }
-            drawIntoCanvas { it.nativeCanvas.drawPoints(out, 0, 2 * n, paint) }
+            drawIntoCanvas { c ->
+                // The shape forming: a white wireframe, like the Quest's room scan.
+                if (now.liveEdges.isNotEmpty()) {
+                    val screen = projectAll(now.livePos, now.view, now.proj, now.w, now.h)
+                    val lines = FloatArray(now.liveEdges.size * 2)
+                    val n = wireLines(screen, now.liveEdges, lines)
+                    val wire = android.graphics.Paint().apply { color = WireWhite; strokeWidth = 1.2f * density; isAntiAlias = true }
+                    c.nativeCanvas.drawLines(lines, 0, 4 * n, wire)
+                }
+                // Where fine detail has been captured: green.
+                if (now.coverage.isNotEmpty()) {
+                    val out = FloatArray(now.coverage.size / 3 * 2)
+                    val n = projectPoints(now.coverage, now.view, now.proj, now.w, now.h, out)
+                    val paint = android.graphics.Paint().apply { color = CoverGreen; strokeWidth = 3f * density; strokeCap = android.graphics.Paint.Cap.ROUND }
+                    c.nativeCanvas.drawPoints(out, 0, 2 * n, paint)
+                }
+            }
         }
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -43,9 +43,11 @@ Review and mockups: `docs/design/`. Real screenshots of every screen: `./gradlew
 
 ## Scanning (Nov 29, 2026)
 
-- **Scan** on an item: sweep the phone round the seat; green dots show what is covered; Pause, Finish scan. The
-  phone's raw depth and camera colors are fused into a 5 mm volume (`scan/Tsdf.kt`) and turned into a colored mesh
-  (`scan/SurfaceNets.kt`), saved as a GLB in the item's folder. An item can hold several scans.
+- **Scan** on an item: sweep the phone round the seat; a white wireframe shows the shape forming (like a Quest room
+  scan); within about 2 feet a spot also gets fine detail (green). Pause, Finish scan. Two levels (`scan/ScanVolume.kt`):
+  a 1.5 cm volume for the whole shape and a 5 mm one for depth within 0.65 m, each a `scan/Tsdf.kt` turned into a
+  colored mesh (`scan/SurfaceNets.kt`); the model uses the fine surface where it exists. Saved as GLB in the item's
+  folder. An item can hold several scans. Each scan also saves a log to Downloads (`scan/ScanLog.kt`).
 - On a scan: one finger turns the model, two zoom and move it. Tap two points: **Along the surface** follows the
   shape (`scan/SurfacePath.kt`: shortest route on the mesh, then pulled tight), **Straight** is the direct line;
   **Save measurement** adds it to the item. ⋯: Rename, Save 3D files (OBJ and GLB), Share, Delete scan.

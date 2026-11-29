@@ -18,7 +18,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
-/** One frame's view of the scan for the screen. coverage: x,y,z triples of scanned surface (1 cm apart). */
+/** One frame's view of the scan for the screen. coverage: x,y,z of 1 cm cells where fine detail was captured.
+ *  livePos / liveEdges: the shape as it forms (coarse level), drawn as a wireframe like the Quest's room scan. */
 class ScanSnap(
     val tracking: Boolean,
     val status: String?,
@@ -30,10 +31,12 @@ class ScanSnap(
     val cells: Int,
     val distM: Double?,
     val fast: Boolean,
+    val livePos: FloatArray = FloatArray(0),
+    val liveEdges: IntArray = IntArray(0),
 )
 
 class ScanRenderer(
-    private val tsdf: Tsdf,
+    private val volume: ScanVolume,
     private val worker: ExecutorService,
     private val publish: (ScanSnap) -> Unit,
 ) : GLSurfaceView.Renderer {
@@ -46,6 +49,9 @@ class ScanRenderer(
     @Volatile private var geometryChanged = false
     @Volatile private var coverage = FloatArray(0)
     @Volatile private var cells = 0
+    @Volatile private var livePos = FloatArray(0)
+    @Volatile private var liveEdges = IntArray(0)
+    private var lastLive = 0L
     private val busy = AtomicBoolean(false)
     private val bg = BackgroundRenderer()
     private var w = 0
@@ -95,6 +101,7 @@ class ScanRenderer(
             ScanSnap(
                 tracking, if (tracking) null else statusOf(camera.trackingFailureReason), view, proj, w, h, coverage, cells, dist,
                 fast = !tracking && camera.trackingFailureReason == TrackingFailureReason.EXCESSIVE_MOTION,
+                livePos = livePos, liveEdges = liveEdges,
             ),
         )
     }
@@ -132,13 +139,20 @@ class ScanRenderer(
             worker.execute {
                 try {
                     val t0 = System.currentTimeMillis()
-                    tsdf.integrate(df, pose, rgb?.let { a -> { u: Int, v: Int -> a[v * dw + u] } })
-                    cells = tsdf.coveredCells
+                    volume.integrate(df, pose, rgb?.let { a -> { u: Int, v: Int -> a[v * dw + u] } })
+                    cells = volume.coveredCells
                     log?.frame(df, pose, rgb, System.currentTimeMillis() - t0, cells)
                     val now = System.currentTimeMillis()
                     if (now - lastCoverage > 400) {
-                        coverage = tsdf.coverage(25_000)
+                        coverage = volume.fineCoverage(25_000)
                         lastCoverage = now
+                    }
+                    // The shape as it forms, every 1.5 s (Bryan, Nov 29: "scan like this to get the shape").
+                    if (now - lastLive > 1500) {
+                        val m = volume.liveMesh()
+                        liveEdges = ScanVolume.edges(m)
+                        livePos = m.positions
+                        lastLive = now
                     }
                 } finally {
                     busy.set(false)

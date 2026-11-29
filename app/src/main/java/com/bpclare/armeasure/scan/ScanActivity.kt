@@ -51,7 +51,7 @@ class ScanActivity : ComponentActivity() {
 
     private val store by lazy { Store(File(filesDir, "items")) }
     private val worker = Executors.newSingleThreadExecutor()
-    private val tsdf = Tsdf()
+    private val volume = ScanVolume()
     private lateinit var itemId: String
     private var session: Session? = null
     private var installRequested = false
@@ -77,7 +77,7 @@ class ScanActivity : ComponentActivity() {
         val number = item.liveScans.size + 1
         ui.value = ScanUi(SCAN_NAMES.firstOrNull { it !in used } ?: "Scan $number", number)
 
-        renderer = ScanRenderer(tsdf, worker) { snap.value = it }
+        renderer = ScanRenderer(volume, worker) { snap.value = it }
         if (com.bpclare.armeasure.ui.Prefs.scanLogs(this)) {
             log = runCatching {
                 ScanLog(
@@ -87,8 +87,9 @@ class ScanActivity : ComponentActivity() {
                         "Phone" to "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}",
                         "Item" to item.name,
                         "Started" to java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date()),
+                        "Levels" to "shape ${(volume.coarse.voxel * 1000).toInt()} mm to ${volume.coarse.maxDepth} m; detail ${(volume.fine.voxel * 1000).toInt()} mm within ${volume.fine.maxDepth} m (confidence ${volume.fine.minConfidence}+)",
                     ),
-                    tsdf,
+                    volume.coarse,
                 )
             }.getOrNull()
             renderer.log = log
@@ -219,7 +220,7 @@ class ScanActivity : ComponentActivity() {
         val name = ui.value.name
         worker.execute {
             val t0 = System.currentTimeMillis()
-            val mesh = runCatching { tsdf.extract() }.getOrNull()
+            val mesh = runCatching { volume.extract() }.getOrNull()
             val buildMs = System.currentTimeMillis() - t0
             log?.event("Finish scan: model built in $buildMs ms, ${mesh?.vertexCount ?: 0} points, ${mesh?.triangleCount ?: 0} triangles")
             if (mesh == null || mesh.triangleCount == 0) {

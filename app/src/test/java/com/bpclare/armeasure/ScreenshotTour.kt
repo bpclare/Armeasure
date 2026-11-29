@@ -201,10 +201,22 @@ class ArScreenshotTour {
         val photo = BitmapFactory.decodeByteArray(bytes, 0, bytes.size).asImageBitmap()
         // A patch of "already scanned" points straight ahead of a camera at the origin looking down -Z.
         val pts = ArrayList<Float>()
-        for (i in -15..15) for (j in -20..12) { pts += i * 0.01f; pts += j * 0.01f; pts += -0.6f }
+        for (i in -6..6) for (j in -4..6) { pts += i * 0.01f; pts += j * 0.01f; pts += -0.6f + 0.12f * (i * 0.01f / 0.42f) * (i * 0.01f / 0.42f) * 4 }
         val view = FloatArray(16).also { android.opengl.Matrix.setIdentityM(it, 0) }
         val proj = FloatArray(16).also { android.opengl.Matrix.perspectiveM(it, 0, 60f, 1081f / 2343f, 0.05f, 20f) }
-        val snap = com.bpclare.armeasure.scan.ScanSnap(true, null, view, proj, 1081, 2343, pts.toFloatArray(), 4200, 0.55, false)
+        // The shape forming: a curved seat-back-like surface, 1.5 cm squares, as the live wireframe.
+        val n = 26
+        val pos = FloatArray((n + 1) * (n + 1) * 3)
+        for (j in 0..n) for (i in 0..n) {
+            val u = i.toFloat() / n - 0.5f; val v = j.toFloat() / n - 0.5f
+            val k = 3 * (j * (n + 1) + i)
+            pos[k] = u * 0.42f; pos[k + 1] = v * 0.6f - 0.05f; pos[k + 2] = -0.62f + 0.12f * u * u * 4 + 0.04f * v
+        }
+        val tri = ArrayList<Int>()
+        for (j in 0 until n) for (i in 0 until n) { val a = j * (n + 1) + i; val b = a + 1; val c = a + n + 1; val d = c + 1; tri += listOf(a, b, d, a, d, c) }
+        val live = com.bpclare.armeasure.scan.Mesh(pos, ByteArray(pos.size), tri.toIntArray())
+        val snap = com.bpclare.armeasure.scan.ScanSnap(true, null, view, proj, 1081, 2343, pts.toFloatArray(), 4200, 0.55, false,
+            livePos = live.positions, liveEdges = com.bpclare.armeasure.scan.ScanVolume.edges(live))
         compose.setContent {
             AppTheme(dark = true) {
                 Box(Modifier.fillMaxSize()) {
