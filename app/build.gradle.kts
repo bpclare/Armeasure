@@ -60,6 +60,14 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
+        // ./gradlew testDebugUnitTest -Pscreenshots --tests '*ScreenshotTour*': pictures of every screen (Before / After
+        // mockups) into app/build/screenshots. Skipped otherwise.
+        unitTests.all {
+            if (project.hasProperty("screenshots")) {
+                it.systemProperty("screenshots", layout.buildDirectory.dir("screenshots").get().asFile.path)
+                it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+            }
+        }
     }
 }
 
