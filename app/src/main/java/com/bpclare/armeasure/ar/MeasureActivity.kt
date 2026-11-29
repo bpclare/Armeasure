@@ -322,79 +322,20 @@ class MeasureActivity : ComponentActivity() {
             }
         }
 
-        Box(Modifier.fillMaxSize()) {
-            Canvas(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { renderer.queue += Cmd.Tap } }) {
-                val now = s ?: return@Canvas
-                drawIntoCanvas { Overlay.draw(it.nativeCanvas, now, unit, density, live = true) }
-            }
-            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    FilledTonalButton(onClick = { finish() }) { Text(if (replaceId != null) "Cancel" else "Done") }
-                    Spacer(Modifier.padding(4.dp))
-                    Box(
-                        Modifier.weight(1f).background(Color(0xCC000000), RoundedCornerShape(10.dp))
-                            .clickable(enabled = replaceId == null) { naming = true }.padding(horizontal = 12.dp, vertical = 8.dp),
-                    ) {
-                        Column {
-                            Text(u.name + if (replaceId == null) "  ✎" else "", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Color.White)
-                            u.hint?.let { Text(it, fontSize = 12.sp, color = Color(0xFFCCCCCC)) }
-                        }
-                    }
-                    Spacer(Modifier.padding(4.dp))
-                    FilledTonalButton(onClick = { helping = true }) { Text("?", fontWeight = FontWeight.Bold) }
-                }
-                Spacer(Modifier.padding(4.dp))
-                val words = u.error ?: u.message ?: say(s, u)
-                Text(
-                    words,
-                    color = if (u.error != null) Color(0xFFFFB4A9) else Color.White,
-                    fontSize = 15.sp,
-                    modifier = Modifier.background(Color(0xB3000000), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
-                )
-                Spacer(Modifier.weight(1f))
-                val snapNow = s
-                if (snapNow != null && snapNow.points.isNotEmpty()) {
-                    val v = snapNow.totalM + if (!snapNow.complete || snapNow.kind == Kind.PATH) (snapNow.liveM?.takeIf { snapNow.aim && snapNow.canAdd } ?: 0.0) else 0.0
-                    Text(
-                        fmtLength(v, unit),
-                        color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.align(Alignment.CenterHorizontally).background(Color(0xB3000000), RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
-                    Spacer(Modifier.padding(6.dp))
-                }
-                val empty = snapNow?.points.isNullOrEmpty()
-                Column(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 560.dp)) {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    listOf(Kind.LINE to "Line (2 points)", Kind.PATH to "Trace (a curve)").forEachIndexed { i, (k, label) ->
-                        SegmentedButton(
-                            selected = u.kind == k,
-                            onClick = {
-                                renderer.queue += Cmd.Mode(k)
-                                ui.update { it.copy(kind = k) }
-                            },
-                            enabled = empty && !u.saving,
-                            shape = SegmentedButtonDefaults.itemShape(i, 2),
-                        ) { Text(label) }
-                    }
-                }
-                Spacer(Modifier.padding(4.dp))
-                // Close loop (Bryan, Nov 29: "Both"): joins the last point to the first, as tapping on the first dot does.
-                if (snapNow?.canClose == true && !u.saving) {
-                    FilledTonalButton(onClick = { renderer.queue += Cmd.Close }, modifier = Modifier.fillMaxWidth()) { Text("Close loop") }
-                    Spacer(Modifier.padding(2.dp))
-                }
-                val ready = snapNow?.complete == true && !u.saving
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    FilledTonalButton(onClick = { renderer.queue += Cmd.Undo }, enabled = !empty && !u.saving, modifier = Modifier.weight(1f)) { Text(if (snapNow?.closed == true) "Open loop" else "Undo") }
-                    FilledTonalButton(onClick = { capture(false) }, enabled = ready, modifier = Modifier.weight(1f)) { Text("Save") }
-                    Button(
-                        onClick = { capture(true) }, enabled = ready, modifier = Modifier.weight(1.4f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Color.Black),
-                    ) { Text("Photo + Save", fontWeight = FontWeight.Bold) }
-                }
-                }
-            }
-        }
+        ArControls(
+            s = s, u = u, unit = unit, density = density, words = u.error ?: u.message ?: sayFor(s, u), replace = replaceId != null,
+            onTap = { renderer.queue += Cmd.Tap },
+            onDone = { finish() },
+            onName = { naming = true },
+            onHelp = { helping = true },
+            onMode = { k ->
+                renderer.queue += Cmd.Mode(k)
+                ui.update { it.copy(kind = k) }
+            },
+            onClose = { renderer.queue += Cmd.Close },
+            onUndo = { renderer.queue += Cmd.Undo },
+            onSave = { photo -> capture(photo) },
+        )
 
         if (naming) {
             val item = remember { store.get(itemId) }
@@ -418,22 +359,6 @@ class MeasureActivity : ComponentActivity() {
         surface.postDelayed({ ui.update { if (it.saving) it.copy(saving = false) else it } }, 4000)
     }
 
-    private fun say(s: Snap?, u: MeasureUi): String {
-        if (u.saving) return "Saving…"
-        if (s == null) return "Starting AR…"
-        if (!s.tracking) return s.status ?: "Move the phone slowly side to side to start."
-        val far = (s.aimDistM ?: 0.0) > 1.5
-        val n = s.points.size
-        return when {
-            s.complete && s.kind == Kind.LINE -> "Tap Save, or Photo + Save to keep a picture of it. Undo moves the end."
-            s.closed -> "Loop closed. Tap Save, or Photo + Save. Open loop to keep tracing."
-            s.nearStart -> "You're back at the start. Tap to close the loop."
-            !s.aim -> if (s.depth) "Move a little closer, slowly, until the ring turns green." else "Aim at a spot with some detail until the ring turns green."
-            n == 0 -> "Put the ring on where it starts and tap anywhere." + if (far) " Get within about 3 ft for accuracy." else ""
-            s.kind == Kind.LINE -> "Now the ring on where it ends, and tap."
-            else -> "Tap along the curve, a point every few inches ($n points). Save at the end, or come back to the first dot to close a loop."
-        }
-    }
 }
 
 /**
@@ -492,5 +417,23 @@ internal fun HelpPanel(onClose: () -> Unit) {
                 Text(body, color = Color(0xFFE0E0E0), fontSize = 15.sp)
             }
         }
+    }
+}
+
+/** The instruction line on the AR screen for this moment. */
+internal fun sayFor(s: Snap?, u: MeasureUi): String {
+    if (u.saving) return "Saving…"
+    if (s == null) return "Starting AR…"
+    if (!s.tracking) return s.status ?: "Move the phone slowly side to side to start."
+    val far = (s.aimDistM ?: 0.0) > 1.5
+    val n = s.points.size
+    return when {
+        s.complete && s.kind == Kind.LINE -> "Tap Save, or Photo + Save to keep a picture of it. Undo moves the end."
+        s.closed -> "Loop closed. Tap Save, or Photo + Save. Open loop to keep tracing."
+        s.nearStart -> "You're back at the start. Tap to close the loop."
+        !s.aim -> if (s.depth) "Move a little closer, slowly, until the ring turns green." else "Aim at a spot with some detail until the ring turns green."
+        n == 0 -> "Put the ring on where it starts and tap anywhere." + if (far) " Get within about 3 ft for accuracy." else ""
+        s.kind == Kind.LINE -> "Now the ring on where it ends, and tap."
+        else -> "Tap along the curve, a point every few inches ($n points). Save at the end, or come back to the first dot to close a loop."
     }
 }
