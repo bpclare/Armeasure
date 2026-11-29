@@ -153,6 +153,7 @@ class BackNavigationTest {
 
     @Test fun backFromHelpAndTrash() {
         menu("Help")
+        compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Getting good numbers"))
         compose.onNodeWithText("Getting good numbers").assertExists()
         back()
         home()

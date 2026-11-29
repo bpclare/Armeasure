@@ -142,6 +142,10 @@ object Prefs {
     /** Save a log of each scan to Downloads (Bryan, Nov 29; on to start, while scanning is being tuned). */
     fun scanLogs(ctx: Context) = p(ctx).getBoolean("scanLogs", true)
     fun setScanLogs(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("scanLogs", on).apply()
+    /** How sure the depth must be for the scan to use it (Bryan, Nov 29: "A setting I can change"); Normal to start. */
+    fun depthSureness(ctx: Context) = runCatching { com.bpclare.armeasure.scan.DepthSureness.valueOf(p(ctx).getString("depthSureness", "NORMAL")!!) }
+        .getOrDefault(com.bpclare.armeasure.scan.DepthSureness.NORMAL)
+    fun setDepthSureness(ctx: Context, s: com.bpclare.armeasure.scan.DepthSureness) = p(ctx).edit().putString("depthSureness", s.name).apply()
 }
 
 /** A picture decoded no bigger than it needs to be (its longest side about maxPx). */

@@ -33,6 +33,9 @@ class ScanSnap(
     val fast: Boolean,
     val livePos: FloatArray = FloatArray(0),
     val liveEdges: IntArray = IntArray(0),
+    /** Share of recent depth the scan could use (about the last 2 seconds), and how many frames that covers. */
+    val usable: Float = 1f,
+    val usableFrames: Int = 0,
 )
 
 class ScanRenderer(
@@ -51,6 +54,8 @@ class ScanRenderer(
     @Volatile private var cells = 0
     @Volatile private var livePos = FloatArray(0)
     @Volatile private var liveEdges = IntArray(0)
+    @Volatile private var usable = 1f
+    @Volatile private var usableFrames = 0
     private var lastLive = 0L
     private val busy = AtomicBoolean(false)
     private val bg = BackgroundRenderer()
@@ -101,7 +106,7 @@ class ScanRenderer(
             ScanSnap(
                 tracking, if (tracking) null else statusOf(camera.trackingFailureReason), view, proj, w, h, coverage, cells, dist,
                 fast = !tracking && camera.trackingFailureReason == TrackingFailureReason.EXCESSIVE_MOTION,
-                livePos = livePos, liveEdges = liveEdges,
+                livePos = livePos, liveEdges = liveEdges, usable = usable, usableFrames = usableFrames,
             ),
         )
     }
@@ -141,6 +146,10 @@ class ScanRenderer(
                     val t0 = System.currentTimeMillis()
                     volume.integrate(df, pose, rgb?.let { a -> { u: Int, v: Int -> a[v * dw + u] } })
                     cells = volume.coveredCells
+                    // Live warning when little depth comes through (Bryan, Nov 29: "Yes, with the likely fix").
+                    val share = ScanVolume.usableShare(df, volume.coarse)
+                    usable = if (usableFrames == 0) share else usable * 0.9f + share * 0.1f
+                    usableFrames++
                     log?.frame(df, pose, rgb, System.currentTimeMillis() - t0, cells)
                     val now = System.currentTimeMillis()
                     if (now - lastCoverage > 400) {

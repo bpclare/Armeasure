@@ -51,7 +51,8 @@ class ScanActivity : ComponentActivity() {
 
     private val store by lazy { Store(File(filesDir, "items")) }
     private val worker = Executors.newSingleThreadExecutor()
-    private val volume = ScanVolume()
+    private val sureness by lazy { com.bpclare.armeasure.ui.Prefs.depthSureness(this) }
+    private val volume by lazy { ScanVolume(sureness) }
     private lateinit var itemId: String
     private var session: Session? = null
     private var installRequested = false
@@ -88,6 +89,7 @@ class ScanActivity : ComponentActivity() {
                         "Item" to item.name,
                         "Started" to java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date()),
                         "Levels" to "shape ${(volume.coarse.voxel * 1000).toInt()} mm to ${volume.coarse.maxDepth} m; detail ${(volume.fine.voxel * 1000).toInt()} mm within ${volume.fine.maxDepth} m (confidence ${volume.fine.minConfidence}+)",
+                        "How sure" to "${sureness.label}: shape ${sureness.shape}+, detail ${sureness.detail}+ of 255",
                     ),
                     volume.coarse,
                 )

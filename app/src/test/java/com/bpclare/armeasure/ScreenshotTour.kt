@@ -140,6 +140,8 @@ class ScreenshotTour {
         compose.onNodeWithText("⋯").performClick()
         compose.onNodeWithText("Settings").performClick()
         shot("$tag-07-settings")
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Loose"))
+        shot("$tag-07b-settings-scanning")
         if (full) {
             compose.onNodeWithText("Car seat").performClick()
             shot("$tag-08-checklist")
@@ -195,7 +197,12 @@ class ArScreenshotTour {
         MeasureUi("Door outline", Kind.PATH, hint = "Trace all the way round"),
     )
 
-    @Test fun scanning() {
+    @Test fun scanning() = scanShot("ar-03-scanning", usable = 1f)
+
+    /** The live warning when little depth comes through (Bryan, Nov 29, after the hammer scan). */
+    @Test fun scanningNoDepth() = scanShot("ar-03b-scanning-no-depth", usable = 0.02f)
+
+    private fun scanShot(name: String, usable: Float) {
         assumeTrue("screenshots only with -Pscreenshots", OUT != null)
         val bytes = resource("plain.jpg")
         val photo = BitmapFactory.decodeByteArray(bytes, 0, bytes.size).asImageBitmap()
@@ -216,7 +223,7 @@ class ArScreenshotTour {
         for (j in 0 until n) for (i in 0 until n) { val a = j * (n + 1) + i; val b = a + 1; val c = a + n + 1; val d = c + 1; tri += listOf(a, b, d, a, d, c) }
         val live = com.bpclare.armeasure.scan.Mesh(pos, ByteArray(pos.size), tri.toIntArray())
         val snap = com.bpclare.armeasure.scan.ScanSnap(true, null, view, proj, 1081, 2343, pts.toFloatArray(), 4200, 0.55, false,
-            livePos = live.positions, liveEdges = com.bpclare.armeasure.scan.ScanVolume.edges(live))
+            livePos = live.positions, liveEdges = com.bpclare.armeasure.scan.ScanVolume.edges(live), usable = usable, usableFrames = 40)
         compose.setContent {
             AppTheme(dark = true) {
                 Box(Modifier.fillMaxSize()) {
@@ -226,7 +233,7 @@ class ArScreenshotTour {
             }
         }
         compose.waitForIdle()
-        save(windowShot(compose.activity), "ar-03-scanning")
+        save(windowShot(compose.activity), name)
     }
 
     @Test fun line() = ar(

@@ -53,7 +53,11 @@ photos). Started from Contrain's AR window measure (bpclare/Contrain `web/photos
 
 ## Current work
 
-Nov 29, 2026: live depth scan shipped (see docs/progress/scan-2026-11-29.md). Waiting on Bryan's first scan of a seat.
+Nov 29, 2026: live depth scan shipped (see docs/progress/scan-2026-11-29.md). The hammer log (build 7) showed the
+phone scores raw depth far lower than the old bars allowed, and the hammer was hand-held (moving items cannot be scanned:
+depth comes from the phone's own motion). On `next`, not shipped: the "How sure the depth must be" setting (Normal
+by default) and the live "Not getting depth" warning. Read a log with the recording reader in the decisions above, or
+replay it with ScanReplay (see `app/src/test/.../ScanReplay.kt`).
 
 
 Build 3 (Nov 18, 2026): the app brought in line with the global rules, editable checklists, the Fold. Waiting on

@@ -118,12 +118,19 @@ fun wireLines(screen: FloatArray, edges: IntArray, out: FloatArray): Int {
     return n
 }
 
+/** Shown while the phone sends back little usable depth, as on the hammer scan (1 to 4% usable). */
+const val LOW_DEPTH = "Not getting depth. Set the item down, keep it still, and walk the phone slowly around it, 1 to 3 feet away."
+
+/** Little usable depth for the last 2 seconds or so (about 20 fused frames), and the scan is not paused. */
+fun lowDepth(s: ScanSnap): Boolean = s.usableFrames >= 20 && s.usable < 0.05f
+
 /** What the instruction line says. */
 fun scanWords(s: ScanSnap?, u: ScanUi): String = when {
     u.building -> "Building the model…"
     u.paused -> "Paused. Tap Resume to keep scanning."
     s == null -> "Starting the camera…"
     !s.tracking -> s.status ?: "Move the phone slowly side to side to start."
+    lowDepth(s) -> LOW_DEPTH
     s.cells == 0 -> "Aim at the seat from 1 to 3 feet away and move slowly."
     else -> "Move slowly around the seat to build the shape. Get within 2 feet of a spot for detail: it turns green."
 }

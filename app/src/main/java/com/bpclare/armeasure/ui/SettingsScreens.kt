@@ -108,6 +108,31 @@ fun SettingsScreen(env: Env) {
         item { Muted("The measurements an item needs, in order. Measuring in AR walks the list.", Modifier.padding(horizontal = 4.dp)) }
         item { SectionLabel("Scanning") }
         item { ScanLogSwitch() }
+        item { SurenessChoice() }
+    }
+}
+
+/** How sure the depth must be (Bryan, Nov 29: "A setting I can change"). Applies to the next scan. */
+@Composable
+private fun SurenessChoice() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var pick by remember { mutableStateOf(Prefs.depthSureness(ctx)) }
+    val all = com.bpclare.armeasure.scan.DepthSureness.entries
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("How sure the depth must be", fontWeight = FontWeight.Medium, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            all.forEachIndexed { i, s ->
+                SegmentedButton(
+                    selected = pick == s, onClick = { pick = s; Prefs.setDepthSureness(ctx, s) },
+                    shape = SegmentedButtonDefaults.itemShape(i, all.size), modifier = Modifier.heightIn(min = 52.dp),
+                ) { Text(s.label, fontSize = 16.sp) }
+            }
+        }
+        Muted(
+            "Normal suits this phone. Strict keeps only depth the phone is very sure of: cleaner, but it may build little. " +
+                "Loose keeps more: fills more, with more stray bits. Applies to the next scan.",
+            Modifier.padding(horizontal = 4.dp),
+        )
     }
 }
 
@@ -306,7 +331,7 @@ fun TrashScreen(env: Env) {
 /** The help, in sections (the AR screen's ? shows the first three). */
 val HELP: List<Pair<String, String>> = listOf(
     "Measuring" to "Aim the ring in the middle of the screen at where the measurement starts. When it turns green the phone has found the surface: tap anywhere. Aim at the end and tap again.\n\nPick Line or Trace before the first tap. Line is the straight distance between two points, in any direction. Trace adds up the pieces between taps along a curve (over a bolster, round a cushion's front edge): tap every few inches. To go all the way round a shape, come back to the first dot: it lights up and says Tap to close. Close loop does the same; Open loop takes it back.\n\nTraces are smoothed: shaky points are evened out and the corners between taps rounded, so the length follows the curve. On the measurement, Smooth the curve shows both numbers; switch it off to use the straight pieces between your taps.",
-    "Scanning" to "On an item, tap Scan and sweep the phone slowly round the seat, 1 to 3 feet away: white triangles show the shape as it forms. For detail (a seam, a bolster edge), bring the phone within about 2 feet of it and hold it there a moment: it turns green, and the model keeps that detail. Fill the gaps, top and sides too. Pause to step round something; Finish scan builds the 3D model. Tap the name at the top to call it Seat back, Cushion, Headrest or anything. An item can hold several scans.\n\nOn a scan, one finger turns the model and two fingers zoom and move it. Tap two points: Along the surface follows the seat's shape between them, like a tape laid over it; Straight is the direct line. Save measurement adds it to the item. The ⋯ menu saves the 3D files (OBJ and GLB) or shares them.\n\nWhile scanning is being tuned, each scan saves a log to Downloads, AR Measure, Scan logs (switch it off in Settings). Attach it in the chat with Claude to have the scan looked at.",
+    "Scanning" to "On an item, tap Scan and sweep the phone slowly round the seat, 1 to 3 feet away: white triangles show the shape as it forms. For detail (a seam, a bolster edge), bring the phone within about 2 feet of it and hold it there a moment: it turns green, and the model keeps that detail. Fill the gaps, top and sides too. Pause to step round something; Finish scan builds the 3D model. Tap the name at the top to call it Seat back, Cushion, Headrest or anything. An item can hold several scans.\n\nOn a scan, one finger turns the model and two fingers zoom and move it. Tap two points: Along the surface follows the seat's shape between them, like a tape laid over it; Straight is the direct line. Save measurement adds it to the item. The ⋯ menu saves the 3D files (OBJ and GLB) or shares them.\n\nWhile scanning is being tuned, each scan saves a log to Downloads, AR Measure, Scan logs (switch it off in Settings). Attach it in the chat with Claude to have the scan looked at.\n\nKeep the item still: set it down and move the phone around it, not the item. If the line at the top says it is not getting depth, do that and move a little slower. Settings, How sure the depth must be, trades a cleaner model (Strict) for a fuller one (Loose).",
     "Getting good numbers" to "Stand 1 to 3 feet away, in good light. When AR starts, move the phone slowly side to side for a few seconds. Hold steady when you tap. Dark, shiny or plain surfaces are harder: aim at a seam or an edge.",
     "Saving" to "Save keeps the number. Photo + Save also keeps the camera picture with the line and the length drawn on. Undo takes the last point back. On a checklist the next measurement comes up on its own; Done goes back to the item. Tap the name at the top to measure something else.",
     "Checklists" to "A checklist is the list of measurements a kind of item needs, in order. On an item, Measure next goes straight to the next one. Change checklists in Settings: tap one, then a measurement to rename it, say where to measure, pick line or trace, move it, or remove it (it can be restored). + New checklist makes your own.",

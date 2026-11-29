@@ -6,10 +6,24 @@
 // phone depth: the coarse level is what makes the shape solid.
 package com.bpclare.armeasure.scan
 
+/** How sure the phone must be of a depth reading before the scan uses it (Bryan, Nov 29: "A setting I can change").
+ *  The phone scores each reading 0 to 255. On the hammer scan it scored most readings under 32, so the old bars (shape
+ *  96, detail 160) used almost nothing and the detail level nothing at all. Normal is the default. */
+enum class DepthSureness(val label: String, val shape: Int, val detail: Int) {
+    STRICT("Strict", 96, 160),
+    NORMAL("Normal", 32, 64),
+    LOOSE("Loose", 12, 32),
+}
+
 class ScanVolume(
-    val coarse: Tsdf = Tsdf(voxel = 0.015f, truncation = 0.045f, minDepth = 0.15f, maxDepth = 2.0f, minConfidence = 96),
-    val fine: Tsdf = Tsdf(voxel = 0.005f, truncation = 0.02f, minDepth = 0.15f, maxDepth = 0.65f, minConfidence = 160),
+    val coarse: Tsdf = Tsdf(voxel = 0.015f, truncation = 0.045f, minDepth = 0.15f, maxDepth = 2.0f, minConfidence = DepthSureness.NORMAL.shape),
+    val fine: Tsdf = Tsdf(voxel = 0.005f, truncation = 0.02f, minDepth = 0.15f, maxDepth = 0.65f, minConfidence = DepthSureness.NORMAL.detail),
 ) {
+    constructor(sureness: DepthSureness) : this(
+        Tsdf(voxel = 0.015f, truncation = 0.045f, minDepth = 0.15f, maxDepth = 2.0f, minConfidence = sureness.shape),
+        Tsdf(voxel = 0.005f, truncation = 0.02f, minDepth = 0.15f, maxDepth = 0.65f, minConfidence = sureness.detail),
+    )
+
     fun integrate(frame: DepthFrame, cameraToWorld: FloatArray, color: ((Int, Int) -> Int)? = null) {
         coarse.integrate(frame, cameraToWorld, color)
         fine.integrate(frame, cameraToWorld, color)
@@ -32,6 +46,22 @@ class ScanVolume(
     }
 
     companion object {
+        /** Share of a frame's pixels the shape level can use: depth in its range and sure enough. */
+        fun usableShare(frame: DepthFrame, t: Tsdf): Float {
+            val n = frame.depthMm.size
+            if (n == 0) return 0f
+            val lo = (t.minDepth * 1000).toInt()
+            val hi = (t.maxDepth * 1000).toInt()
+            var ok = 0
+            for (i in 0 until n) {
+                val mm = frame.depthMm[i].toInt() and 0xFFFF
+                if (mm == 0 || mm < lo || mm > hi) continue
+                val c = frame.confidence?.let { it[i].toInt() and 0xFF } ?: 255
+                if (c >= t.minConfidence) ok++
+            }
+            return ok.toFloat() / n
+        }
+
         private fun key(x: Float, y: Float, z: Float, cell: Float): Long {
             val ix = Math.floor(x / cell.toDouble()).toLong()
             val iy = Math.floor(y / cell.toDouble()).toLong()
