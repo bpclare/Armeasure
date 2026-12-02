@@ -55,8 +55,9 @@ photos). Started from Contrain's AR window measure (bpclare/Contrain `web/photos
 
 Nov 29, 2026: live depth scan shipped (see docs/progress/scan-2026-11-29.md). The hammer log (build 7) showed the
 phone scores raw depth far lower than the old bars allowed, and the hammer was hand-held (moving items cannot be scanned:
-depth comes from the phone's own motion). On `next`, not shipped: the "How sure the depth must be" setting (Normal
-by default) and the live "Not getting depth" warning. Read a log with the recording reader in the decisions above, or
+depth comes from the phone's own motion). Shipped Dec 2 as build 8 (checked: release v8, signed with
+the usual key): the "How sure the depth must be" setting (Normal by default) and the live "Not getting depth" warning.
+Waiting on Bryan's next log: the hammer set down, scanned on Normal, with his tape numbers. Read a log with the recording reader in the decisions above, or
 replay it with ScanReplay (see `app/src/test/.../ScanReplay.kt`).
 
 
