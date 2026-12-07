@@ -1,7 +1,9 @@
 # AR Measure: rules for this repo
 
-The global rules (`~/.claude/CLAUDE.md`, master copy in bpclare/workingwithme) apply here and win over any general
-rule in this file that disagrees. This file keeps only what is specific to this repo.
+The global rules apply here and win over any general rule in this file that disagrees. Since Dec 7 they arrive in
+`.claude/rules/` (global-CLAUDE.md and the three detail docs), copied in by Bryan's rules session; never edit them and
+never attach a second repo to read them. Rule suggestions go in `docs/rule-proposals.md`. This file keeps only what is
+specific to this repo.
 
 - Android only, one user (Bryan). Native Kotlin + Compose + ARCore; no server, no database, no account.
 - Everything is stored on the phone (the app's files, JSON and JPEGs); export is a ZIP to Downloads or the share sheet.
@@ -9,7 +11,8 @@ rule in this file that disagrees. This file keeps only what is specific to this 
   tests run here first. On "ship": fast-forward `main` to `next` and push; that push runs
   `.github/workflows/release.yml` (tests, then a signed release `vN`, N = run number + 1), which the installed app
   offers on launch. Before asking him to ship, give him a plain list of what is waiting on `next`. A fix for something
-  broken in the field ships at once, and he is told. Docs-only pushes (`.md`) run no CI and may go to `main` directly.
+  broken in the field ships at once, and he is told. Notes and docs wait on `next` too (global rules, Dec 7). After a
+  ship, check the release and send him the install link: https://github.com/bpclare/Armeasure/releases/latest
 - Release builds stay on GitHub Actions (Bryan, Nov 19: "Keep GitHub building updates"): the repo is public, so they cost
   no minutes.
 - Labels: normal case ("Save", not "SAVE") and the build number in the ⋯ menu, applied to each screen the next time
