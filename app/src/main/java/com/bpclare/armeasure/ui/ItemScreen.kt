@@ -117,6 +117,7 @@ fun ItemScreen(env: Env, id: String) {
         env.undoable("${item.name} moved to Trash") { store.restore(id) }
     }
 
+    val addModel = rememberAddModel(env, id)
     val next = Checklists.nextStep(item, checklist)
     Scaffold(
         containerColor = l.paper,
@@ -125,6 +126,7 @@ fun ItemScreen(env: Env, id: String) {
                 item.name, onBack = { env.nav.back() },
                 menu = listOf(
                     MenuEntry("Rename") { env.nav.push("rename:$id") },
+                    MenuEntry("Add a 3D file") { addModel() },
                     MenuEntry("Save to phone") { export(false) },
                     MenuEntry("Share") { export(true) },
                     MenuEntry("Move to Trash", danger = true) { trashItem() },

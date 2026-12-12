@@ -62,7 +62,9 @@ import com.bpclare.armeasure.geo.distance
 import com.bpclare.armeasure.geo.fmtLength
 import com.bpclare.armeasure.geo.project
 import com.bpclare.armeasure.scan.Hit
+import com.bpclare.armeasure.scan.FileUnits
 import com.bpclare.armeasure.scan.Mesh
+import com.bpclare.armeasure.scan.ModelStore
 import com.bpclare.armeasure.scan.MeshFiles
 import com.bpclare.armeasure.scan.MeshIndex
 import com.bpclare.armeasure.scan.MeshRenderer
@@ -85,7 +87,7 @@ fun ScanScreen(env: Env, itemId: String, scanId: String) {
         LaunchedEffect(Unit) { env.nav.back() }
         return
     }
-    val mesh by produceState<Mesh?>(null, scan.file) {
+    val mesh by produceState<Mesh?>(null, scan.file, scan.units) {
         value = withContext(Dispatchers.IO) {
             runCatching { env.store.file(itemId, scan.file).inputStream().buffered().use { MeshFiles.readGlb(it) } }.getOrDefault(Mesh.EMPTY)
         }
@@ -97,6 +99,10 @@ fun ScanScreen(env: Env, itemId: String, scanId: String) {
     var path by remember { mutableStateOf<List<V3>?>(null) }
     var along by remember { mutableStateOf(true) }
     var renaming by remember { mutableStateOf(false) }
+    // A model from another scanner's file (Bryan, Dec 12: the Pika): its size, to check against a tape, and its units.
+    var choosingUnits by remember { mutableStateOf(false) }
+    val units = scan.units?.let { runCatching { FileUnits.valueOf(it) }.getOrNull() }
+    val modelSize = remember(mesh) { mesh?.let { ModelStore.size(it) } }
     val dark = androidx.compose.foundation.isSystemInDarkTheme()
     val renderer = remember(dark) { MeshRenderer(if (dark) 0x111416 else 0xF2F4F3) }
     LaunchedEffect(mesh) { renderer.mesh = mesh }
@@ -171,6 +177,7 @@ fun ScanScreen(env: Env, itemId: String, scanId: String) {
                 scan.name, onBack = { env.nav.back() },
                 menu = listOf(
                     MenuEntry("Rename") { renaming = true },
+                    *(if (scan.source != null) arrayOf(MenuEntry("The file's units") { choosingUnits = true }) else emptyArray()),
                     MenuEntry("Save 3D files") { exportFiles(false) },
                     MenuEntry("Share") { exportFiles(true) },
                     MenuEntry("Delete scan", danger = true) {
@@ -274,7 +281,8 @@ fun ScanScreen(env: Env, itemId: String, scanId: String) {
                                 mesh == null -> "Loading the scan…"
                                 hits.size == 2 -> "Working out the line along the surface…"
                                 hits.size == 1 -> "Tap the second point."
-                                else -> "Tap two points on the model. One finger turns it, two fingers zoom and move it."
+                                else -> "Tap two points on the model. One finger turns it, two fingers zoom and move it." +
+                                    (if (units != null && modelSize != null) "\n\n" + fileWords(modelSize, units, scan.detailMeters, env.unit) else "")
                             },
                         )
                     }
@@ -291,22 +299,10 @@ fun ScanScreen(env: Env, itemId: String, scanId: String) {
         }
     }
 
-    if (renaming) {
-        var name by remember { mutableStateOf(scan.name) }
-        AlertDialog(
-            onDismissRequest = { renaming = false },
-            title = { Text("Rename scan") },
-            text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") }) },
-            confirmButton = {
-                TextButton(onClick = {
-                    renaming = false
-                    if (name.isNotBlank()) {
-                        env.store.update(itemId) { it.copy(scans = it.scans.map { s -> if (s.id == scanId) s.copy(name = name.trim()) else s }) }
-                        env.changed()
-                    }
-                }) { Text("Save") }
-            },
-            dismissButton = { TextButton(onClick = { renaming = false }) { Text("Cancel") } },
-        )
+    FileUnitsBox(env, itemId, scanId, scan.name, units, choosingUnits, onClose = { choosingUnits = false }) { hits = emptyList(); path = null }
+
+    if (renaming) RenameScanDialog(scan.name, onClose = { renaming = false }) { name ->
+        env.store.update(itemId) { it.copy(scans = it.scans.map { s -> if (s.id == scanId) s.copy(name = name) else s }) }
+        env.changed()
     }
 }

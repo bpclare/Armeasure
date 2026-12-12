@@ -35,6 +35,11 @@ object Exports {
         write("$base.glb", "model/gltf-binary") { out -> glb.inputStream().use { it.copyTo(out) } }
         val mesh = glb.inputStream().buffered().use { com.bpclare.armeasure.scan.MeshFiles.readGlb(it) }
         write("$base.obj", "model/obj") { out -> com.bpclare.armeasure.scan.MeshFiles.writeObj(mesh, out, scan.name) }
+        // A model opened from another scanner's file also sends that file as it came (Bryan, Dec 12: the Pika).
+        val original = scan.source?.let { store.file(item.id, it) }?.takeIf { it.isFile }
+        if (original != null) {
+            write("$base-original.${original.extension}", "application/octet-stream") { out -> original.inputStream().use { it.copyTo(out) } }
+        }
     }
 
     /** Saves a scan's OBJ and GLB to Downloads/AR Measure; returns where they went. */
@@ -48,7 +53,7 @@ object Exports {
             val uri = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("Downloads refused the file")
             ctx.contentResolver.openOutputStream(uri)!!.use { body(it) }
         }
-        return "Downloads/AR Measure/${scanBase(item, scan)}.obj and .glb"
+        return "Downloads/AR Measure/${scanBase(item, scan)}.obj and .glb" + if (scan.source != null) ", and the original file" else ""
     }
 
     /** Writes a scan's OBJ and GLB to the cache and returns the share sheet's intent for both. */

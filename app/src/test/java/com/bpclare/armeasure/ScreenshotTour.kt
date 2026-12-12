@@ -63,6 +63,24 @@ private fun windowShot(activity: android.app.Activity): Bitmap {
     return bmp
 }
 
+/** Every window on screen (the activity, plus a menu or a dialog over it), drawn where it sits, dimmed behind a dialog. */
+private fun allWindowsShot(activity: android.app.Activity): Bitmap {
+    val base = windowShot(activity)
+    val c = android.graphics.Canvas(base)
+    val wmg = Class.forName("android.view.WindowManagerGlobal")
+    val global = wmg.getMethod("getInstance").invoke(null)
+    @Suppress("UNCHECKED_CAST")
+    val views = wmg.getDeclaredField("mViews").apply { isAccessible = true }.get(global) as List<android.view.View>
+    for (v in views) {
+        if (v === activity.window.decorView || v.width == 0) continue
+        val lp = v.layoutParams as? android.view.WindowManager.LayoutParams
+        if (lp != null && (lp.flags and android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND) != 0) c.drawColor(android.graphics.Color.argb((lp.dimAmount * 255).toInt(), 0, 0, 0))
+        val at = IntArray(2).also { v.getLocationOnScreen(it) }
+        c.save(); c.translate(at[0].toFloat(), at[1].toFloat()); v.draw(c); c.restore()
+    }
+    return base
+}
+
 private fun resource(name: String): ByteArray = ScreenshotTour::class.java.getResourceAsStream("/demo/$name")!!.readBytes()
 
 @RunWith(AndroidJUnit4::class)
@@ -111,6 +129,40 @@ class ScreenshotTour {
     private fun back() {
         scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
+    }
+
+    /** "Add a 3D file" (Bryan, Dec 12: the Pika): the item menu, the opened file with its size, the units box. */
+    @Test fun pikaFile() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val store = Store(File(ctx.filesDir, "items"))
+        val item = store.create("Framing hammer (demo)", null, now = 1_765_500_000_000)
+        val stl = File(ctx.cacheDir, "Hammer.stl")
+        val c = listOf(listOf(0, 0, 0), listOf(330, 0, 0), listOf(330, 32, 0), listOf(0, 32, 0), listOf(0, 0, 28), listOf(330, 0, 28), listOf(330, 32, 28), listOf(0, 32, 28))
+        val quads = listOf(listOf(0, 3, 2, 1), listOf(4, 5, 6, 7), listOf(0, 1, 5, 4), listOf(2, 3, 7, 6), listOf(1, 2, 6, 5), listOf(3, 0, 4, 7))
+        stl.writeText(buildString {
+            append("solid h\n")
+            for (q in quads) for (t in listOf(listOf(q[0], q[1], q[2]), listOf(q[0], q[2], q[3]))) { append("facet normal 0 0 0\nouter loop\n"); t.forEach { append("vertex ${c[it].joinToString(" ")}\n") }; append("endloop\nendfacet\n") }
+        })
+        com.bpclare.armeasure.scan.ModelStore.add(store, item.id, stl, "Framing hammer.stl", File(ctx.cacheDir, "w"), now = 1_765_500_000_000)
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        compose.waitForIdle()
+        compose.onNodeWithText("Framing hammer (demo)").performClick()
+        compose.onNodeWithText("⋯").performClick()
+        compose.waitForIdle()
+        scenario.onActivity { save(allWindowsShot(it), "pika-01-item-menu") }
+        back()
+        if (compose.onAllNodesWithText("Framing hammer (demo)").fetchSemanticsNodes().isNotEmpty() && compose.onAllNodesWithText("Scans").fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithText("Framing hammer (demo)").performClick()
+        }
+        compose.onNodeWithText("Framing hammer").performClick()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Tap two points", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        shot("pika-02-scan")
+        compose.onNodeWithText("⋯").performClick()
+        compose.waitForIdle()
+        scenario.onActivity { save(allWindowsShot(it), "pika-03-scan-menu") }
+        compose.onNodeWithText("The file's units").performClick()
+        compose.waitForIdle()
+        scenario.onActivity { save(allWindowsShot(it), "pika-04-units") }
     }
 
     private fun tour(tag: String, full: Boolean = true) {
