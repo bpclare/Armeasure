@@ -54,6 +54,12 @@ data class Scan(
     val createdAt: Long,
     /** Set when deleted: hidden, kept, restorable. */
     val deletedAt: Long? = null,
+    /** For a model opened from another scanner's file (Bryan, Dec 12: the Pika): the original file, kept in the item's
+     *  folder and sent with the scan; the units it was read in (FileUnits name); and how fine the detail kept is, in
+     *  meters, when a very large model was thinned to fit the phone (null when nothing was thinned). */
+    val source: String? = null,
+    val units: String? = null,
+    val detailMeters: Double? = null,
 )
 
 data class Item(
@@ -104,6 +110,9 @@ object ItemJson {
         put("triangles", s.triangles)
         put("createdAt", s.createdAt)
         put("deletedAt", s.deletedAt ?: JSONObject.NULL)
+        if (s.source != null) put("source", s.source)
+        if (s.units != null) put("units", s.units)
+        if (s.detailMeters != null) put("detailMeters", s.detailMeters)
     }
 
     fun scan(o: JSONObject) = Scan(
@@ -114,6 +123,9 @@ object ItemJson {
         triangles = o.optInt("triangles"),
         createdAt = o.optLong("createdAt"),
         deletedAt = o.optLongOrNull("deletedAt"),
+        source = o.optString("source").takeIf { it.isNotEmpty() },
+        units = o.optString("units").takeIf { it.isNotEmpty() },
+        detailMeters = if (o.has("detailMeters")) o.optDouble("detailMeters") else null,
     )
 
     fun toJson(m: Measurement): JSONObject = JSONObject().apply {
