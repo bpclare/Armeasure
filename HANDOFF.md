@@ -59,8 +59,8 @@ depth comes from the phone's own motion). Shipped Dec 2 as build 8 (checked: rel
 the usual key): the "How sure the depth must be" setting (Normal by default) and the live "Not getting depth" warning.
 Waiting on Bryan's next log: the hammer set down, scanned on Normal, with his tape numbers.
 
-Dec 12, 2026: Bryan bought a Creality Pika (handheld laser scanner). On `next`, not shipped: "Add a 3D file" on an
-item opens OBJ, STL, PLY, GLB (or a ZIP of one) as a scan, thinned to 250,000 triangles at most, original kept and
+Dec 12, 2026: Bryan bought a Creality Pika (handheld laser scanner). Shipped Dec 16 as build 9 (checked: release v9, signed with the
+usual key): "Add a 3D file" on an item opens OBJ, STL, PLY, GLB (or a ZIP of one) as a scan, thinned to 250,000 triangles at most, original kept and
 sent with it, units (mm by default) changeable on the scan. Plan and steps: docs/progress/import-2026-12-12.md. Read a log with the recording reader in the decisions above, or
 replay it with ScanReplay (see `app/src/test/.../ScanReplay.kt`).
 
